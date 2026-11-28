@@ -14,7 +14,7 @@ const TmKeys = {
   DEF: {
     'room:chart': 'Alt+1', 'room:live': 'Alt+2', 'room:deep': 'Alt+3', 'room:livedive': 'Alt+4', 'room:dash': 'Alt+5',
     'room:autopsy': 'Alt+6', 'room:inspect': 'Alt+7', 'room:markets': 'Alt+8', 'room:settings': 'Alt+9',
-    'side:tssig': 'Alt+S', 'side:tstrade': 'Alt+T', 'side:tslayers': 'Alt+L', 'side:watch': 'Alt+Q', 'side:ai': 'Alt+A',
+    'side:next': 'Ctrl+PageDown', 'side:prev': 'Ctrl+PageUp', 'side:tssig': 'Alt+S', 'side:tstrade': 'Alt+T', 'side:tslayers': 'Alt+L', 'side:watch': 'Alt+Q', 'side:ai': 'Alt+A',
     'panel:observer': 'Alt+O',
     'bar:tmPenBtn': 'Alt+P', 'bar:tmEntryBtn': 'Alt+X', 'bar:tmCleanBtn': 'Alt+C', 'bar:tmLinesBtn': 'Alt+G',
     'tool:max': 'Alt+M', 'tool:keys': 'Alt+K',
@@ -55,6 +55,8 @@ const TmKeys = {
     add('tool:keys', 'General', 'This list of shortcuts', () => this.open());
     add('tool:find', 'General', 'Find anything (also Ctrl+K)', () => { if (F) F.palette(true); });
     if (F) for (const r of F.ROOMS) if (!r.sep && r.dock !== false) add('room:' + r.id, 'Rooms', r.label, () => F.go(r.id), r.tip);
+    add('side:next', 'Side panel', 'Next side tab', () => this.sideStep(1), 'The tab to the right of the one open in the side panel (after the last, the first)');
+    add('side:prev', 'Side panel', 'Previous side tab', () => this.sideStep(-1), 'The tab to the left of the one open in the side panel (before the first, the last)');
     document.querySelectorAll('#sideTabs button[data-tab]').forEach(b => { const t = b.dataset.tab, full = (F && F.SIDE && F.SIDE[t]) || b.title || txt(b);
       add('side:' + t, 'Side panel', full.split(':')[0].split('—')[0].trim() || txt(b), () => this.side(t), full); });
     document.querySelectorAll('#botTabs [data-tab]').forEach(b => { const n = b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent : txt(b);
@@ -83,6 +85,13 @@ const TmKeys = {
     if (document.documentElement.dataset.chartmax === '1' && typeof App !== 'undefined' && App.setMax) App.setMax(false);
     const m = this.$('main'); if (m && (m.classList.contains('sideClosed') || m.classList.contains('sideMin'))){ try { SideWindow.action('restore'); } catch(e){} }
     const b = document.querySelector('#sideTabs button[data-tab="' + tab + '"]'); if (b) b.click(); }); },
+
+  /* the side tabs in the order you see them (rows of tabs, left to right), one step on from the open one */
+  sideStep(d, n){ n = n || 0; const F = typeof Face !== 'undefined' ? Face : null; if (F && F.room !== 'chart' && !n){ F.go('chart'); setTimeout(() => this.sideStep(d, 1), 200); return; }
+    const vis = [...document.querySelectorAll('#sideTabs button[data-tab]')].filter(b => !b.hidden && b.offsetParent !== null && getComputedStyle(b).display !== 'none');
+    if (!vis.length){ if (n > 1) return; const m = this.$('main'); if (document.documentElement.dataset.chartmax === '1' && typeof App !== 'undefined' && App.setMax) App.setMax(false); if (m && (m.classList.contains('sideClosed') || m.classList.contains('sideMin'))){ try { SideWindow.action('restore'); } catch(e){} } setTimeout(() => this.sideStep(d, 2), 200); return; }
+    const pos = b => { const r = b.getBoundingClientRect(); return [Math.round(r.top / 8), r.left]; }; vis.sort((a, b) => { const p = pos(a), q = pos(b); return p[0] - q[0] || p[1] - q[1]; });
+    const i = vis.findIndex(b => b.classList.contains('active')), next = vis[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + vis.length) % vis.length]; if (next) this.side(next.dataset.tab); },
 
   /* ---------- the keyboard ---------- */
   key(e){
