@@ -39,6 +39,9 @@ const Replay = {
   SKEY: 'astra_replay_stack', PAINT_DEFAULT: ['zones', 'vol', 'candles', 'bb', 'ma', 'vwap', 'st', 'channel', 'events', 'fvg', 'ob', 'bos', 'sweep', 'div', 'sig', 'draws', 'trade'],
   paintOrder(){ if (!this._po){ const D = this.PAINT_DEFAULT; let o = []; try { o = JSON.parse(localStorage.getItem(this.SKEY) || '[]') || []; } catch(e){} o = Array.isArray(o) ? o.filter((k, i) => D.includes(k) && o.indexOf(k) === i) : [];
       for (const k of D) if (!o.includes(k)){ const before = D.slice(0, D.indexOf(k)).reverse().find(x => o.includes(x)); o.splice(before ? o.indexOf(before) + 1 : 0, 0, k); } this._po = o; } return this._po; },
+  AKEY: 'astra_replay_alpha',
+  alphas(){ if (!this._al){ let o = {}; try { o = JSON.parse(localStorage.getItem(this.AKEY) || '{}') || {}; } catch(e){} this._al = o && typeof o === 'object' ? o : {}; } return this._al; },
+  setAlpha(k, v){ const A = this.alphas(); if (v == null || v >= 1) delete A[k]; else A[k] = Math.max(0, Math.min(1, v)); try { localStorage.setItem(this.AKEY, JSON.stringify(A)); } catch(e){} },
   setPaintOrder(o){ this._po = null; try { if (o) localStorage.setItem(this.SKEY, JSON.stringify(o)); else localStorage.removeItem(this.SKEY); } catch(e){} return this.paintOrder(); },
   layers(){ if (!this.L){ let s = {}; try { s = JSON.parse(localStorage.getItem(this.LKEY) || '{}') || {}; } catch(e){} this.L = Object.assign({ trade: true, ma: true, vol: true, zones: true, channel: true, events: true }, s); } return this.L; },
   saveLayers(){ try { localStorage.setItem(this.LKEY, JSON.stringify(this.L)); } catch(e){} },
@@ -204,7 +207,7 @@ const Replay = {
         Fantasy.show3d(box, { id: t.id, sym: this.sym(t.sym), tf: t.tf, a: this.a, b: this.b, cur: this.cur - this.a, dir: t.dir, entry: t.entry, exit: t.exit, sl: t.sl || null, tp: t.tp || null, iE: iE - this.a, iX: iX - this.a, bars: rows }); return; } Fantasy.hide3d(box); cv.style.visibility = ''; } for (let i = this.a; i <= this.b; i++) bars.push({ o: P.o[i], h: P.h[i], l: P.l[i], c: P.c[i], v: P.v[i] });
     Tm3D.candles(cv, { bars, cur: this.cur - this.a, lo: this.lo, hi: this.hi, entry: t.entry, sl: t.sl, tp: t.tp, exit: t.exit, iE: iE - this.a, iX: iX - this.a, dir: t.dir, win: t.pnl > 0 }); },
   draw2d(){
-    const cv = this.$('rpCv'); if (!cv) return; const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, Hh = cv.clientHeight; if (W < 80 || Hh < 80) return; cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, Hh);
+    const cv = this.$('rpCv'); if (!cv) return; const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, Hh = cv.clientHeight; if (W < 80 || Hh < 80) return; cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); let c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, Hh);
     const { t, P, iE, iX, risk, F } = this.V, C = this.C, L = this.L, I = this.ind, a = this.a, b = this.b, cur = this.cur, n = b - a + 1, padR = 68, oscH = this.osc === 'none' ? 0 : Math.round(Hh * 0.2), mainH = Hh - oscH - 22, cw = (W - padR - 6) / n, X = i => 6 + (i - a + 0.5) * cw, lo = this.lo, hi = this.hi, Y = p => 8 + (hi - p) / (hi - lo) * (mainH - 16), end = this.future ? b : cur, bw = Math.max(1.5, cw * 0.64);
     const FAN = typeof Fantasy !== 'undefined' && Fantasy.on; if (FAN) Fantasy.sky(c, W - padR, mainH);
     c.font = '11px JetBrains Mono, monospace'; c.textBaseline = 'middle';
@@ -239,7 +242,7 @@ const Replay = {
       if (cur >= this.V.iBest && F.mfe > 0.3) dot(this.V.iBest, t.dir > 0 ? P.h[this.V.iBest] : P.l[this.V.iBest], C.am, 'best ' + this.sg(F.mfe * risk / t.entry * 100, 2, '%'), t.dir > 0);
       if (cur >= this.V.iWorst && F.mae > 0.3 && this.V.iWorst !== this.V.iBest) dot(this.V.iWorst, t.dir > 0 ? P.l[this.V.iWorst] : P.h[this.V.iWorst], C.dim, 'worst ' + this.sg(-F.mae * risk / t.entry * 100, 2, '%'), t.dir < 0);
     } };
-    for (const k of this.paintOrder()) if (PT[k]) PT[k]();
+    const AL = this.alphas(); for (const k of this.paintOrder()){ if (!PT[k]) continue; const al = AL[k]; if (al != null && al < 1 && typeof Draws !== 'undefined' && Draws.fade){ const c0 = c; Draws.fade(c0, al, o => { c = o; try { PT[k](); } finally { c = c0; } }); } else PT[k](); }
     if (this._zoomI != null && this._zoomI >= a && this._zoomI <= b){ const age = (performance.now() - this._zoomAt) / 1600; if (age < 1){ const x = X(this._zoomI); c.strokeStyle = 'rgba(79,216,247,' + (0.8 * (1 - age)).toFixed(2) + ')'; c.lineWidth = 1.5; c.setLineDash([4, 3]); c.strokeRect(x - cw / 2 - 3, Y(P.h[this._zoomI]) - 8, cw + 6, Y(P.l[this._zoomI]) - Y(P.h[this._zoomI]) + 16); c.setLineDash([]); requestAnimationFrame(() => this.draw()); } }
     /* where the playback stands */
     { const x = Math.round(X(cur) + cw / 2) + 0.5; c.strokeStyle = 'rgba(79,216,247,.55)'; c.lineWidth = 1; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(x, 0); c.lineTo(x, mainH); c.stroke(); c.setLineDash([]); }

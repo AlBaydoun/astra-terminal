@@ -43,6 +43,7 @@ const ChartPlus = window.ChartPlus = {
     mk('tmEntryBtn', this.ICON.entry, 'From entry', 'Press a candle: what an entry at its top, middle or bottom would have done. Esc ends it.');
     mk('tmStudioBtn', this.ICON.studio, 'Studio view', 'This chart in the Markets studio: its layers, scenes and zoom');
     mk('tmLinesBtn', this.ICON.lines, 'Lines', 'Make the entry, stop and target lines invisible; their labels on the left stay');
+    const lc = document.createElement('button'); lc.type = 'button'; lc.id = 'tmLinesCar'; lc.title = 'The open positions on the chart, your way: each line, zone, label, glowing point and its box'; lc.setAttribute('aria-label', 'Settings of the positions on the chart'); lc.textContent = '▾'; bar.appendChild(lc);
     mk('tmCleanBtn', this.ICON.clean, 'Clean', 'Only the candles: every indicator, label, drawing, line and panel is hidden until you press again (Esc too)');
     this.posLines();
     bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
@@ -51,6 +52,7 @@ const ChartPlus = window.ChartPlus = {
       else if (b.id === 'tmEntryBtn') this.setMode(this.mode === 'entry' ? '' : 'entry');
       else if (b.id === 'tmStudioBtn') this.studio(true);
       else if (b.id === 'tmLinesBtn') this.setLines(!this.linesHidden());
+      else if (b.id === 'tmLinesCar'){ if (typeof PosLook !== 'undefined') PosLook.toggleCard(b); }
       else if (b.id === 'tmCleanBtn') this.setClean(!this.clean);
       else if (b.id === 'tmMagicBtn' && this.mode) this.setMode(''); });
     /* the layer for pen strokes and the From-entry marks */
@@ -72,25 +74,30 @@ const ChartPlus = window.ChartPlus = {
   /* ---------- the position lines: hidden or shown; while hidden they cannot be pressed or dragged either ---------- */
   LNKEY: 'astra_poslines_hidden',
   linesHidden(){ try { return this.on() && localStorage.getItem(this.LNKEY) === '1'; } catch(e){ return false; } },
-  setLines(hide){ try { localStorage.setItem(this.LNKEY, hide ? '1' : ''); } catch(e){} this.linesBtn(); try { Draw.redraw(); } catch(e){} if (typeof toast === 'function') toast(hide ? 'Position lines invisible: their labels stay (drag a label to move a stop or a target). Press Lines to bring them back.' : 'Position lines visible again', 'info'); },
+  setLines(hide){ try { localStorage.setItem(this.LNKEY, hide ? '1' : ''); } catch(e){} this.linesBtn(); try { if (typeof PosLook !== 'undefined') PosLook.refresh(); } catch(e){} try { Draw.redraw(); } catch(e){} if (typeof toast === 'function') toast(hide ? 'Position lines invisible: drag a label or a glowing point to move a stop or a target. Press Lines to bring them back; ▾ next to it for more.' : 'Position lines visible again', 'info'); },
   linesBtn(){ const b = this.$('tmLinesBtn'), h = this.linesHidden(); if (b){ b.classList.toggle('off', h); b.title = h ? 'The position lines are invisible (labels kept): press to bring them back' : 'Make the entry, stop and target lines invisible; their labels on the left stay'; } },
   posLines(){ if (typeof PosLines === 'undefined' || PosLines._cpWrap) return; PosLines._cpWrap = true; const P = PosLines, draw = P.draw.bind(P), label = P.label.bind(P), hit = P.hit.bind(P), shift = P.serverShift.bind(P);
     /* the labels are written down as they are drawn, so a press on one can still find its line */
-    P.label = (ctx, x, y, text, color, below) => { const b = label(ctx, x, y, text, color, below); try { (P._cpLbl = P._cpLbl || []).push({ x: b.x, y: b.y, w: b.w, h: b.h, ly: y, text: String(text || '') }); } catch(e){} return b; };
+    P.label = (ctx, x, y, text, color, below) => { const PL = this.on() && typeof PosLook !== 'undefined' ? PosLook : null; if (PL && !PL.labelOn(text)) return { x: -1e4, y: -1e4, w: 0, h: 0 };   /* a label you turned off: not drawn, and nothing to press */
+      const b = label(ctx, x, y, text, color, below); try { (P._cpLbl = P._cpLbl || []).push({ x: b.x, y: b.y, w: b.w, h: b.h, ly: y, text: String(text || '') }); } catch(e){} return b; };
     /* invisible lines: the chart's own drawing goes through a stand-in that leaves out the long lines and the shaded zones */
-    P.draw = ctx => { P._cpLbl = []; if (!this.linesHidden()) return draw(ctx); return draw(this.noLines(ctx)); };
-    P.hit = (x, y) => { if (!this.linesHidden()) return hit(x, y); const b = (P._cpLbl || []).find(q => /^(SL|TP) /.test(q.text) && x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h); return b ? hit(x, b.ly) : null; };
+    P.draw = ctx => { P._cpLbl = []; if (!this.on()) return draw(ctx); return draw(this.noLines(ctx)); };
+    /* a press on a glowing point (js/tmposlook.js) names its trade and level itself; a visible line is pressed where it is drawn; an invisible one through its label */
+    P.hit = (x, y) => { if (!this.on()) return hit(x, y); const PL = typeof PosLook !== 'undefined' ? PosLook : null; if (PL && PL._grab) return PL._grab;
+      const h = hit(x, y); if (h && (PL ? PL.lineVisible(h.which === 'sl' ? 'S' : 'T') : !this.linesHidden())) return h; const b = (P._cpLbl || []).find(q => /^(SL|TP) /.test(q.text) && x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h); return b ? hit(x, b.ly) : null; };
     /* the broker's clock for a date, as the Replay uses it: learning it from the newest candle comes out an hour short in
        the second half of every hour on a 1-hour chart, which drew a position one hour away from where it opened */
     P.serverShift = () => { if (this.on() && typeof Autopsy !== 'undefined' && Autopsy.shift){ try { return Autopsy.shift(STORE.symbol); } catch(e){} } return shift(); };
     this.linesBtn(); },
   /* a stand-in for the canvas: a stroke that is one straight line across most of the chart is not drawn, nor a faint shaded zone */
-  noLines(ctx){ const pts = [], W = (Draw.cssW || 1000) * 0.6;
+  /* which of them is left out comes from the Lines button and the positions' own settings (the caret next to it): each line by
+     its colour, each shaded zone by its colour, and a long line drawn thicker or thinner as you chose */
+  noLines(ctx){ const pts = [], W = (Draw.cssW || 1000) * 0.6, PL = typeof PosLook !== 'undefined' ? PosLook : null;
     return new Proxy(ctx, { get: (t, k) => {
         if (k === 'beginPath') return () => { pts.length = 0; t.beginPath(); };
         if (k === 'moveTo' || k === 'lineTo') return (x, y) => { pts.push([x, y]); t[k](x, y); };
-        if (k === 'stroke') return (...a) => { if (pts.length === 2 && Math.abs(pts[0][1] - pts[1][1]) < 0.6 && Math.abs(pts[1][0] - pts[0][0]) > W) return; t.stroke(...a); };
-        if (k === 'fillRect') return (x, y, w, h) => { if (/,\s*0?\.1\)\s*$/.test(String(t.fillStyle))) return; t.fillRect(x, y, w, h); };
+        if (k === 'stroke') return (...a) => { if (pts.length === 2 && Math.abs(pts[0][1] - pts[1][1]) < 0.6 && Math.abs(pts[1][0] - pts[0][0]) > W){ if (PL ? !PL.lineOn(PL.lineKind(t.strokeStyle)) : this.linesHidden()) return; const lw = t.lineWidth, m = PL ? PL.S().lw : 1; t.lineWidth = lw * m; t.stroke(...a); t.lineWidth = lw; return; } t.stroke(...a); };
+        if (k === 'fillRect') return (x, y, w, h) => { if (/,\s*0?\.1\)\s*$/.test(String(t.fillStyle)) && (PL ? !PL.zoneOn(PL.zoneKind(t.fillStyle)) : this.linesHidden())) return; t.fillRect(x, y, w, h); };
         const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; },
       set: (t, k, v) => { t[k] = v; return true; } }); },
   setMode(m){ this.mode = m; const p = this.$('tmPenBtn'), en = this.$('tmEntryBtn'); if (p) p.classList.toggle('on', m === 'pen'); if (en) en.classList.toggle('on', m === 'entry');
@@ -125,7 +132,7 @@ const ChartPlus = window.ChartPlus = {
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
     const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); if (!g || typeof Draws === 'undefined' || typeof Ink === 'undefined') return;
     const key = this.key(), sel = Draws.sel && Draws.sel.key === key ? Draws.sel.id : null;
-    for (const k of Draws.is(key).filter(x => !x.off)) Ink.stroke(c, Draws.px2(g, k), k, k.id === sel);
+    for (const k of Draws.is(key).filter(x => !x.off)) Draws.fade(c, k.alpha, o => Ink.stroke(o, Draws.px2(g, k), k, k.id === sel));
     if (Draws.op && Draws.op.mode === 'ink' && Draws.op.key === key) Ink.stroke(c, Draws.px2(g, Draws.op.s), Draws.op.s);
     const pr = this.probe; if (pr && Chart.raw[pr.i]){ const b = Chart.raw[pr.i], x = g.X(pr.i), cw = Math.max(4, g.X(pr.i + 1) - x), yh = g.Y(b.high), yl = g.Y(b.low);
       c.save(); c.strokeStyle = '#FFB648'; c.lineWidth = 1.2; c.setLineDash([3, 3]); c.strokeRect(x - cw / 2 - 3, yh - 4, cw + 6, yl - yh + 8); c.setLineDash([]);
@@ -134,20 +141,25 @@ const ChartPlus = window.ChartPlus = {
   /* the glowing points: the entry where it happened, the target and the stop a few candles ahead of the newest candle */
   AHEAD: 6,
   beacons(){ const host = this.$('mainWrap'); if (!host || typeof Beacon === 'undefined') return; const g = this.on() && this.room() && typeof PosLines !== 'undefined' && PosLines.on ? this.g() : null;
-    if (!g){ Beacon.clear(host); return; } let rows = []; try { rows = PosLines.shownRows(); } catch(e){} const n = Chart.raw.length, xF = g.X(n - 1 + this.AHEAD), many = rows.length > 3, items = [];
+    if (!g){ Beacon.clear(host); return; } let rows = []; try { rows = PosLines.shownRows(); } catch(e){} const PL = typeof PosLook !== 'undefined' ? PosLook : null, LK = PL ? PL.S() : null, n = Chart.raw.length, xF = g.X(n - 1 + (LK ? LK.ahead : this.AHEAD)), many = rows.length > 3, items = [];
     rows.forEach((r, k) => { const p = r.p; if (!p || !(p.entry > 0)) return; const id = r.bot + ':' + p.id, side = p.dir > 0 ? 'BUY' : 'SELL', lots = p.lots != null ? p.lots : p.qty;
       let xE = NaN; try { const t = Math.floor(p.entryTime / 1000) + PosLines.serverShift() + (typeof TZ_OFF !== 'undefined' ? TZ_OFF : 0), l = Draw.logicalFor(t); if (l != null) xE = g.X(Math.floor(l + 1e-6)); } catch(e){}
-      const cash = price => { try { const v = (price - p.entry) * p.dir * p.qty * BotEngine.cashRate(p, true); return isFinite(v) ? ' · ' + (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) : ''; } catch(e){ return ''; } };
-      const pc = price => { const v = (price - p.entry) / p.entry * 100 * p.dir; return isFinite(v) ? ' · ' + (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + '%' : ''; };
+      const cash = price => { if (LK && !LK.cash) return ''; try { const v = (price - p.entry) * p.dir * p.qty * BotEngine.cashRate(p, true); return isFinite(v) ? ' · ' + (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) : ''; } catch(e){ return ''; } };
+      const pc = price => { if (LK && !LK.pct) return ''; const v = (price - p.entry) / p.entry * 100 * p.dir; return isFinite(v) ? ' · ' + (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + '%' : ''; };
+      const pxs = price => (LK && !LK.price ? '' : this.px(price)), sub = price => (pxs(price) + pc(price) + cash(price)).replace(/^ · /, '');
+      /* a stop or target being moved (by its line, its label or its point) is drawn where the hand has it, until you apply or cancel it */
+      const mv = [PosLines.drag, PosLines.pending].find(d => d && d.bot === r.bot && d.id === p.id) || null, tpP = mv && mv.which === 'tp' ? mv.price : p.tp, slP = mv && mv.which === 'sl' ? mv.price : p.sl;
+      const show = k => !LK || LK['pt' + k] !== false, tag = (k, key) => !!(LK && (LK['box' + k] === false || LK.hide[key]));
       const col = r.live ? '#FFB648' : '#4FD8F7', dx = k * 0;
       (this._entryAt = this._entryAt || {})['pe' + id] = { t: p.entryTime };
       const note = this.noteOf(p);
-      items.push({ key: 'pe' + id, kind: 'entry', x: xE, y: g.Y(p.entry), color: col, noLevel: true, mini: many, tag: (r.live ? 'REAL · ' : 'ENTRY · ') + side + (note ? ' · 📝' : ''), sub: this.px(p.entry) + (lots != null ? ' · ' + (+lots).toFixed(2) + ' lots' : ''), title: 'Entry · ' + side + ' ' + this.px(p.entry) + (note ? '\n📝 ' + note : '') + '\nPress: zoom in on this candle' });
-      if (p.tp > 0) items.push({ key: 'pt' + id, kind: 'target', x: xF + dx, y: g.Y(p.tp), color: '#3DDC97', noLevel: true, mini: many, edge: 'TARGET', tag: 'TARGET', sub: this.px(p.tp) + pc(p.tp) + cash(p.tp), title: 'Target ' + this.px(p.tp) + pc(p.tp) + ' from the entry' + cash(p.tp) });
-      if (p.sl > 0) items.push({ key: 'ps' + id, kind: 'stop', x: xF + dx, y: g.Y(p.sl), color: '#FF6B7A', noLevel: true, mini: many, edge: 'STOP', tag: 'STOP', sub: this.px(p.sl) + pc(p.sl) + cash(p.sl), title: 'Stop ' + this.px(p.sl) + pc(p.sl) + ' from the entry' + cash(p.sl) }); });
+      if (show('E')) items.push({ key: 'pe' + id, kind: 'entry', x: xE, y: g.Y(p.entry), color: col, noLevel: true, mini: many, noTag: tag('E', 'pe' + id), tag: (r.live ? 'REAL · ' : 'ENTRY · ') + side + (note ? ' · 📝' : ''), sub: this.px(p.entry) + (lots != null ? ' · ' + (+lots).toFixed(2) + ' lots' : ''), title: 'Entry · ' + side + ' ' + this.px(p.entry) + (note ? '\n📝 ' + note : '') + '\nPress: zoom in on this candle' });
+      const how = LK && LK.grab ? '\nDrag it up or down to move it (you confirm before it changes) · double-click: its box off or on' : '';
+      if (tpP > 0 && show('T')) items.push({ key: 'pt' + id, kind: 'target', x: xF + dx, y: g.Y(tpP), color: '#3DDC97', noLevel: true, mini: many, noTag: tag('T', 'pt' + id), edge: 'TARGET', tag: mv && mv.which === 'tp' ? 'TARGET · moving' : 'TARGET', sub: sub(tpP), title: 'Target ' + this.px(tpP) + pc(tpP) + ' from the entry' + cash(tpP) + how });
+      if (slP > 0 && show('S')) items.push({ key: 'ps' + id, kind: 'stop', x: xF + dx, y: g.Y(slP), color: '#FF6B7A', noLevel: true, mini: many, noTag: tag('S', 'ps' + id), edge: 'STOP', tag: mv && mv.which === 'sl' ? 'STOP · moving' : 'STOP', sub: sub(slP), title: 'Stop ' + this.px(slP) + pc(slP) + ' from the entry' + cash(slP) + how }); });
     const cw = Math.max(2, g.X(n - 1) - g.X(n - 2));
     Beacon.render(host, items, { w: g.w, h: g.h, cw });
-    const layer = host.querySelector(':scope > .bcnLayer'); if (layer) layer.classList.add('passive'); },
+    const layer = host.querySelector(':scope > .bcnLayer'); if (layer){ layer.classList.add('passive'); if (PL) PL.dress(layer); } },
 
   /* your own words, without the notes the ticket adds when it fits a trade to your budgets */
   noteOf(p){ return String((p && p.note) || '').split(' · ').filter(x => x && !/^(Size|Stop|Target|Lots|Funds|Fitted|Moved|Raised|Lowered|Auto)/i.test(x.trim())).join(' · ').trim(); },

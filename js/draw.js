@@ -308,10 +308,15 @@ const Draw = {
     jmsignals(ctx){ if (typeof JMSignals !== 'undefined') JMSignals.draw(ctx); },        /* BUY / SELL and the expected move */
     jmcheck(ctx){ if (typeof JMCheck !== 'undefined') JMCheck.draw(ctx); },              /* risk rules, filings and news */
     pos(ctx){ if (typeof PosLines !== 'undefined') PosLines.draw(ctx); },                /* open positions */
-    items(ctx){ this._pinHit = null; this._unpinHits = []; for (const it of this.items) if (!it.hidden) this.drawItem(ctx, it, false); },   /* your drawings; a hidden one is kept, not painted */
+    items(ctx){ this._pinHit = null; this._unpinHits = []; for (const it of this.items) if (!it.hidden) this.fade(ctx, it.alpha, () => this.drawItem(ctx, it, false)); },   /* your drawings; a hidden one is kept, not painted; each can be see-through */
   },
   PAINT_DEFAULT: ['vp', 'autosr', 'autostruct', 'patterns', 'studio', 'forecast', 'proven', 'stregime', 'jmregime', 'jmsignals', 'jmcheck', 'pos', 'items'],
   paintOrder(){ const o = this._order; return Array.isArray(o) && o.length ? o : this.PAINT_DEFAULT; },
+  /* paint fn see-through: it is painted on a sheet of its own, then laid on the canvas at that strength,
+     so whatever the painter does with its own transparency, the whole of it fades together */
+  fade(ctx, a, fn){ if (a == null || a >= 1){ fn(); return; } if (a <= 0) return; const cv = ctx.canvas, off = this._off || (this._off = document.createElement('canvas'));
+    if (off.width !== cv.width || off.height !== cv.height){ off.width = cv.width; off.height = cv.height; } const o = off.getContext('2d'); o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, off.width, off.height); o.setTransform(ctx.getTransform());
+    fn.call(this, o); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a; ctx.drawImage(off, 0, 0); ctx.restore(); },
 
   redraw(){
     if (!this.ctx) return;
@@ -319,7 +324,7 @@ const Draw = {
     ctx.clearRect(0, 0, this.cssW, this.cssH);
     if (!Chart.priceSeries) return;
     /* everything on this canvas, painted bottom first, in an order the Stack panel (js/tmstack.js) can change */
-    for (const k of this.paintOrder()){ const f = this.PAINT[k]; if (f) f.call(this, ctx); }
+    for (const k of this.paintOrder()){ const f = this.PAINT[k]; if (!f) continue; const a = this._alpha && this._alpha[k]; if (a != null && a < 1 && k !== 'items') this.fade(ctx, a, o => f.call(this, o)); else f.call(this, ctx); }
     if (this.measure) this.drawMeasure(ctx, this.measure, 'live');
     if ((this.tool === 'measure' || this.tool === 'dmeasure') && this.temp && this.cursor)
       this.drawMeasure(ctx, { p1: this.temp, _to: this.cursor, dated: this.tool === 'dmeasure' });

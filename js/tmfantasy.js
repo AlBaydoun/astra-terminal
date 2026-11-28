@@ -24,7 +24,7 @@ const Fantasy = window.Fantasy = {
   init(){ try { this.on = localStorage.getItem(this.KEY) === '1'; } catch(e){} if (this.on) this.load(); },
   toggle(){ this.on = !this.on; try { localStorage.setItem(this.KEY, this.on ? '1' : '0'); } catch(e){} if (this.on) this.load(); },
   load(){ if (this._ld) return; this._ld = true; for (const k of this.want){ const i = new Image(); i.onload = () => { this.IM[k] = i; if (++this.n === this.want.length) this.again(); }; i.onerror = () => { if (++this.n === this.want.length) this.again(); }; i.src = 'fantasy/img/' + k + '.png'; } },
-  again(){ try { if (typeof Replay !== 'undefined' && Replay.V) Replay.draw(); } catch(e){} },
+  again(){ try { if (typeof Replay !== 'undefined' && Replay.V) Replay.draw(); } catch(e){} for (const o of [window.DeepPlus, window.ChartFan]){ try { if (o && o.redraw) o.redraw(); } catch(e){} } },
   /* the night behind everything */
   sky(c, W, H){ const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#03060f'); g.addColorStop(0.55, '#0a1733'); g.addColorStop(1, '#101f3d'); c.fillStyle = g; c.fillRect(0, 0, W, H);
     for (let i = 0; i < 90; i++){ c.globalAlpha = 0.25 + this.hash(i, 3) * 0.6; c.fillStyle = '#dfe8ff'; const s = 0.6 + this.hash(i, 4) * 1.2; c.fillRect(this.hash(i, 1) * W, this.hash(i, 2) * H * 0.7, s, s); } c.globalAlpha = 1;
@@ -61,7 +61,8 @@ const Fantasy = window.Fantasy = {
       way(); c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = th + 3; c.save(); c.translate(1.5, 2.5); c.stroke(); c.restore();
       way(); c.shadowColor = '#ffb02e'; c.shadowBlur = 10; c.strokeStyle = '#ffd067'; c.lineWidth = th + 2.4; c.stroke(); c.shadowBlur = 0; way(); c.strokeStyle = '#5a6275'; c.lineWidth = th; c.stroke(); way(); c.strokeStyle = 'rgba(214,220,235,.5)'; c.lineWidth = Math.max(1, th * 0.45); c.stroke();
       if (th >= 4){ c.strokeStyle = 'rgba(20,24,34,.9)'; c.lineWidth = 1; for (let i = a; i < seen; i++){ const xm = (X(i) + X(i + 1)) / 2, ym = (Y(P.c[i]) + Y(P.c[i + 1])) / 2, ang = Math.atan2(Y(P.c[i + 1]) - Y(P.c[i]), cw) + Math.PI / 2; c.beginPath(); c.moveTo(xm - Math.cos(ang) * th / 2, ym - Math.sin(ang) * th / 2); c.lineTo(xm + Math.cos(ang) * th / 2, ym + Math.sin(ang) * th / 2); c.stroke(); } } }
-    /* the three */
+    /* the three — only when there is a trade to tell */
+    if (!(t && t.entry > 0)) return;
     const KH = Math.max(64, Math.min(150, mainH * 0.24)), IM = this.IM, R = o.reach || {}, kT = R.kT, kS = R.kS;
     if (t.tp > 0){ const got = kT != null && cur >= kT, x = kT != null && kT <= o.b ? Math.min(right - KH * 0.5, X(kT) + KH * 0.42) : right - KH * 0.42, y = Y(t.tp); if (y > -10 && y < mainH + KH){ c.globalAlpha = faint * (got ? 1 : 0.92); const g = c.createLinearGradient(0, y, 0, y + KH * 0.9); g.addColorStop(0, '#48c070'); g.addColorStop(0.25, '#1c2a35'); g.addColorStop(1, 'rgba(6,8,14,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(x - KH * 0.3, y); c.lineTo(x + KH * 0.3, y); c.lineTo(x + KH * 0.42, y + KH * 0.9); c.lineTo(x - KH * 0.42, y + KH * 0.9); c.closePath(); c.fill();
         this.sprite(c, IM.castle, x + KH * 0.42, y + KH * 0.16, KH * 1.25, faint * 0.9); this.sprite(c, IM.princess, x, y + KH * 0.05, KH, faint); this.sprite(c, IM.profit, x - KH * 0.5, y - KH * 0.72, KH * 0.3, faint); c.globalAlpha = 1; } }
