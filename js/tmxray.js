@@ -33,7 +33,7 @@ const CandleXray = window.CandleXray = {
     try { Chart.main.timeScale().subscribeVisibleLogicalRangeChange(() => this.paint()); } catch(e){}
     if (typeof Draw !== 'undefined' && !Draw._cxWrap){ Draw._cxWrap = true; const o = Draw.redraw.bind(Draw); Draw.redraw = (...a) => { const r = o(...a); this.paint(); return r; }; }
     addEventListener('resize', () => this.paint()); document.addEventListener('keydown', e => { if (e.key === 'Escape' && this.cardEl && !this.cardEl.hidden) this.close(); });
-    this.replay(); this.sync(); return true; },
+    this.replay(); this.inspectHook(); this.miniHook(); setInterval(() => { this.inspectHook(); this.miniHook(); }, 2000); this.sync(); return true; },
   live(){ return this.on && this.face() && document.documentElement.dataset.tmroom === 'chart'; },
   /* the candle under the pointer only when the pointer is ON it: within its body's width and between its high and its low
      (a few pixels of slack so a thin candle can still be pressed); anywhere else on the chart, lines included, is nothing */
@@ -46,7 +46,7 @@ const CandleXray = window.CandleXray = {
   busyChart(e){ if (typeof Draw !== 'undefined' && Draw.tool) return true; if (ChartPlus.mode) return true; if (e.target.closest && e.target.closest('#posPanel, #posConfirm, #tpPad, #cxCard, .bcnLayer .bcnCore, button, input, select, a')) return true;
     try { const cv = this.$('drawLayer'), r = cv.getBoundingClientRect(); if (typeof PosLines !== 'undefined' && PosLines.hit(e.clientX - r.left, e.clientY - r.top)) return true; } catch(x){} return false; },
   toggle(){ this.on = !this.on; try { localStorage.setItem(this.KEY, this.on ? '1' : '0'); } catch(e){} if (!this.on){ this.hov = null; this.close(); } this.sync(); if (typeof toast === 'function') toast(this.on ? 'Candle X-ray on: point at a candle to see where it opened and closed; press it to look inside.' : 'Candle X-ray off.', 'info'); },
-  sync(){ const b = this.$('tmXrayBtn'); if (b){ b.classList.toggle('on', this.on); b.setAttribute('aria-pressed', String(this.on)); } const r = this.$('rpXrayBtn'); if (r){ r.classList.toggle('on', this.on); r.setAttribute('aria-pressed', String(this.on)); } if (this.cv) this.cv.hidden = !this.on; this.paint(); try { if (typeof Replay !== 'undefined' && Replay.V) Replay.draw(); } catch(e){} },
+  sync(){ const b = this.$('tmXrayBtn'); if (b){ b.classList.toggle('on', this.on); b.setAttribute('aria-pressed', String(this.on)); } const r = this.$('rpXrayBtn'); if (r){ r.classList.toggle('on', this.on); r.setAttribute('aria-pressed', String(this.on)); } if (this.cv) this.cv.hidden = !this.on; this.paint(); try { if (typeof Replay !== 'undefined' && Replay.V) Replay.draw(); } catch(e){} try { this.inButton(); this.inPaint(); } catch(e){} try { this.miniPaintAll(); } catch(e){} },
   /* a chart candle's real start: broker candles are stamped in the broker's clock (two or three hours ahead of UTC); the Replay's own conversion takes that off */
   realOf(sym, raw, tf){ if (tf != null && this.tfSec(tf) >= 86400) return raw; let sh = 0; try { if (typeof Autopsy !== 'undefined') sh = Autopsy.shift(sym, raw) || 0; } catch(e){} return raw - sh; },
   tfSec(tf){ return typeof tfSeconds === 'function' ? tfSeconds(tf) : 3600; },
@@ -91,11 +91,58 @@ const CandleXray = window.CandleXray = {
     if (this.pin && this.pin.where === 'replay' && this.pin.sym === t.sym && this.pin.tf === t.tf){ const i = P.t.indexOf(this.pin.raw); if (i >= 0) draw(i, true); } if (Replay.hov != null && this.rpOn(Replay.hov)) draw(Replay.hov, false); },
   rpOn(i){ const p = this._rp, g = Replay.g2, P = Replay.V && Replay.V.P; if (!p || !g || !P || !(P.h[i] > 0)) return false; return this.onCandle(p.x, p.y, g.X(i), g.cw, g.Y(P.h[i]), g.Y(P.l[i])); },
 
+  /* ---------- Inspect: its button, its light, its press (the Move tool only, so the other tools keep their clicks) ---------- */
+  inspectHook(){ if (typeof Inspect === 'undefined' || Inspect._cxWrap || !Inspect.draw || !Inspect.paintStage) return; Inspect._cxWrap = true;
+    const ps = Inspect.paintStage.bind(Inspect); Inspect.paintStage = (...a) => { const r = ps(...a); try { this.inButton(); } catch(e){} return r; };
+    const dr = Inspect.draw.bind(Inspect); Inspect.draw = (...a) => { const r = dr(...a); try { this.inPaint(); } catch(e){} return r; };
+    let down = null; document.addEventListener('pointerdown', e => { down = this.on && e.button === 0 && e.target.id === 'inCv' ? { x: e.clientX, y: e.clientY } : null; }, true);
+    document.addEventListener('pointerup', e => { const d = down; down = null; if (!d || !this.on || e.target.id !== 'inCv' || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4 || e.altKey) return; if (Inspect.tool && Inspect.tool !== 'pan') return;
+      const k = this.inHit(e); if (k != null) this.openInspect(k, e); else if (this.cardEl && !this.cardEl.hidden) this.close(); }, true);
+    document.addEventListener('mousemove', e => { if (e.target && e.target.id === 'inCv'){ const r = e.target.getBoundingClientRect(); this._in = { x: e.clientX - r.left, y: e.clientY - r.top }; } else this._in = null; }, true);
+    this.inButton(); },
+  inButton(){ const host = typeof Inspect !== 'undefined' && Inspect.host, grp = host && host.querySelector('.inTools .inSeg'); if (!grp) return; let b = this.$('inXrayBtn');
+    if (!b || !grp.contains(b)){ if (b) b.remove(); b = document.createElement('button'); b.type = 'button'; b.id = 'inXrayBtn'; b.className = 'inTool'; b.innerHTML = this.ICON; b.title = 'Candle X-ray: point at a candle to see where it opened and closed; press it (with Move) to look inside'; b.setAttribute('aria-label', 'Candle X-ray'); grp.appendChild(b);
+      b.addEventListener('click', e => { e.stopPropagation(); this.toggle(); }); }
+    b.classList.toggle('on', this.on); b.setAttribute('aria-pressed', String(this.on)); },
+  inOn(i){ const p = this._in, g = Inspect.g, B = Inspect.bars || []; if (!p || !g || !B[i]) return false; return this.onCandle(p.x, p.y, g.X(i), g.cw, g.Y(B[i].h), g.Y(B[i].l)); },
+  inHit(e){ if (typeof Inspect === 'undefined' || !Inspect.g) return null; const i = Inspect.hov, B = Inspect.bars || []; if (i == null || !B[i]) return null; const g = Inspect.g, r = e.target.getBoundingClientRect();
+    return this.onCandle(e.clientX - r.left, e.clientY - r.top, g.X(i), g.cw, g.Y(B[i].h), g.Y(B[i].l)) ? i : null; },
+  inPaint(){ const host = this.$('inCv'); if (!host || typeof Inspect === 'undefined') return; let cv = this.$('cxIn'); if (!cv || cv.parentElement !== host.parentElement){ if (cv) cv.remove(); cv = document.createElement('canvas'); cv.id = 'cxIn'; cv.className = 'cxRp'; cv.setAttribute('aria-hidden', 'true'); host.parentElement.appendChild(cv); }
+    cv.style.left = host.offsetLeft + 'px'; cv.style.top = host.offsetTop + 'px';
+    const dpr = window.devicePixelRatio || 1, W = host.clientWidth, H = host.clientHeight; if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); const g = Inspect.g, B = Inspect.bars || []; if (!this.on || !g || !B.length) return; const tf = this.tfSec(Inspect.tf);
+    const draw = (i, pinned) => { const k = B[i]; if (!k) return; const x = g.X(i); this.light(c, { x, cw: Math.max(3, g.cw), Y: g.Y, b: { open: k.o, high: k.h, low: k.l, close: k.c }, when: typeof candleWhen === 'function' ? candleWhen(this.realOf(Inspect.sym, k.t, Inspect.tf), tf) : null, W, H: g.mainH || H, pinned }); };
+    let pi = -1; if (this.pin && this.pin.where === 'inspect' && this.pin.sym === Inspect.sym && this.pin.tf === Inspect.tf){ pi = B.findIndex(k => k.t === this.pin.raw); if (pi >= 0) draw(pi, true); }
+    if (Inspect.hov != null && Inspect.hov !== pi && this.inOn(Inspect.hov)) draw(Inspect.hov, false); },
+  openInspect(i, e){ const k = (Inspect.bars || [])[i]; if (!k) return; this.open({ where: 'inspect', sym: Inspect.sym, tf: Inspect.tf, raw: k.t, real: this.realOf(Inspect.sym, k.t, Inspect.tf), o: k.o, h: k.h, l: k.l, c: k.c }, e); },
+
+  /* ---------- the small charts of the multi-chart layout: the same light and press, each on its own instrument ---------- */
+  miniHook(){ if (typeof Multi === 'undefined' || !Multi.cells) return; for (const cell of Multi.cells) this.miniCell(cell); },
+  miniGeo(cell){ const box = cell && cell.el && cell.el.querySelector('.miniChart'); if (!box || !cell.chart || !cell.price) return null; const ts = cell.chart.timeScale(), S = cell.price; let psw = 0, tsh = 0; try { psw = cell.chart.priceScale('right').width() || 0; } catch(e){} try { tsh = ts.height() || 0; } catch(e){}
+    return { box, W: Math.max(0, box.clientWidth - psw), H: Math.max(0, box.clientHeight - tsh), X: i => { const v = ts.logicalToCoordinate(i); return v == null ? NaN : v; }, Y: p => { const v = S.priceToCoordinate(p); return v == null ? NaN : v; }, I: x => { const v = ts.coordinateToLogical(x); return v == null ? null : Math.round(v); } }; },
+  miniHit(cell, e){ const g = this.miniGeo(cell); if (!g) return null; const r = g.box.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; if (x < 0 || x > g.W || y < 0 || y > g.H) return null;
+    const D = cell.data || [], i = g.I(x); if (i == null || i < 0 || i >= D.length) return null; const cw = Math.abs(g.X(i + 1) - g.X(i)) || 6; return this.onCandle(x, y, g.X(i), cw, g.Y(D[i].high), g.Y(D[i].low)) ? i : null; },
+  miniCell(cell){ if (!cell || cell._cx) return; const box = cell.el && cell.el.querySelector('.miniChart'); if (!box) return; cell._cx = true;
+    box.addEventListener('pointermove', e => { if (!this.on) return; const k = this.miniHit(cell, e); if (k !== cell._cxHov){ cell._cxHov = k; this.miniPaint(cell); } }, { passive: true });
+    box.addEventListener('pointerleave', () => { if (cell._cxHov != null){ cell._cxHov = null; this.miniPaint(cell); } });
+    let down = null; box.addEventListener('pointerdown', e => { down = this.on && e.button === 0 ? { x: e.clientX, y: e.clientY } : null; }, true);
+    box.addEventListener('pointerup', e => { const d = down; down = null; if (!d || !this.on || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return; if (e.target.closest && e.target.closest('button, input, select, a')) return;
+      const k = this.miniHit(cell, e); if (k != null) this.openMini(cell, k, e); else if (this.cardEl && !this.cardEl.hidden) this.close(); }, true);
+    try { cell.chart.timeScale().subscribeVisibleLogicalRangeChange(() => { if (this.on || cell._cxCv) this.miniPaint(cell); }); } catch(e){} },
+  miniPaint(cell){ const g = this.miniGeo(cell); if (!g) return; let cv = cell._cxCv; if (!cv || !cv.isConnected){ if (!this.on) return; cv = cell._cxCv = document.createElement('canvas'); cv.className = 'cxMini'; cv.setAttribute('aria-hidden', 'true'); cv.style.cssText = 'position:absolute;left:0;top:0;z-index:3;pointer-events:none'; g.box.appendChild(cv); }
+    const dpr = window.devicePixelRatio || 1; if (cv.width !== Math.round(g.W * dpr) || cv.height !== Math.round(g.H * dpr)){ cv.width = Math.round(g.W * dpr); cv.height = Math.round(g.H * dpr); cv.style.width = g.W + 'px'; cv.style.height = g.H + 'px'; }
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, g.W, g.H); if (!this.on) return; const D = cell.data || [], tf = this.tfSec(cell.tf);
+    const draw = (i, pinned) => { const b = D[i]; if (!b) return; const x = g.X(i), cw = Math.max(3, Math.abs(g.X(i + 1) - x) || 6); this.light(c, { x, cw, Y: g.Y, b, when: typeof candleWhen === 'function' ? candleWhen(this.realOf(cell.sym, b.rawTime != null ? b.rawTime : b.time - TZ_OFF, cell.tf), tf) : null, W: g.W, H: g.H, pinned }); };
+    let pi = -1; if (this.pin && this.pin.where === 'mini' && this.pin.sym === cell.sym && this.pin.tf === cell.tf){ pi = D.findIndex(b => b.rawTime === this.pin.raw); if (pi >= 0) draw(pi, true); }
+    if (cell._cxHov != null && cell._cxHov !== pi) draw(cell._cxHov, false); },
+  miniPaintAll(){ if (typeof Multi === 'undefined' || !Multi.cells) return; for (const cell of Multi.cells){ this.miniCell(cell); this.miniPaint(cell); } },
+  openMini(cell, i, e){ const b = (cell.data || [])[i]; if (!b) return; const raw = b.rawTime != null ? b.rawTime : b.time - TZ_OFF; this.open({ where: 'mini', sym: cell.sym, tf: cell.tf, raw, real: this.realOf(cell.sym, raw, cell.tf), o: b.open, h: b.high, l: b.low, c: b.close }, e); },
+
   /* ---------- the card ---------- */
   openChart(i, e){ const b = (Chart.raw || [])[i]; if (!b) return; this.open({ where: 'chart', sym: STORE.symbol, tf: STORE.tf, raw: b.rawTime != null ? b.rawTime : b.time, real: this.realOf(STORE.symbol, b.rawTime != null ? b.rawTime : b.time, STORE.tf), o: b.open, h: b.high, l: b.low, c: b.close }, e); },
   openReplay(i, e){ const V = Replay.V, P = V.P, t = Replay.t; this.open({ where: 'replay', sym: t.sym, tf: t.tf, raw: P.t[i], real: this.realOf(t.sym, P.t[i], t.tf), o: P.o[i], h: P.h[i], l: P.l[i], c: P.c[i] }, e); },
-  close(){ if (this.cardEl) this.cardEl.hidden = true; this.pin = null; cancelAnimationFrame(this._raf); this.paint(); try { if (typeof Replay !== 'undefined' && Replay.V) this.rpPaint(); } catch(e){} },
-  open(k, e){ this.pin = k; this.paint(); try { this.rpPaint(); } catch(x){} let el = this.cardEl; if (!el){ el = this.cardEl = document.createElement('div'); el.id = 'cxCard'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Candle X-ray'); document.body.appendChild(el);
+  close(){ if (this.cardEl) this.cardEl.hidden = true; this.pin = null; cancelAnimationFrame(this._raf); this.paint(); try { if (typeof Replay !== 'undefined' && Replay.V) this.rpPaint(); } catch(e){} try { this.inPaint(); } catch(e){} try { this.miniPaintAll(); } catch(e){} },
+  open(k, e){ this.pin = k; this.paint(); try { this.rpPaint(); } catch(x){} try { this.inPaint(); } catch(x){} try { this.miniPaintAll(); } catch(x){} let el = this.cardEl; if (!el){ el = this.cardEl = document.createElement('div'); el.id = 'cxCard'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Candle X-ray'); document.body.appendChild(el);
       el.addEventListener('click', ev => { if (ev.target.closest('[data-cx="close"]')) this.close(); }); }
     const tfS = this.tfSec(k.tf), w = typeof candleWhen === 'function' ? candleWhen(k.real, tfS) : null, E = s => this.esc(s), up = k.c >= k.o, rng = k.h - k.l || 1e-12, body = Math.abs(k.c - k.o), uw = k.h - Math.max(k.o, k.c), lw = Math.min(k.o, k.c) - k.l, pc = v => (v / k.o * 100).toFixed(3) + '%';
     const sp = w && w.span ? w.span.split(' – ') : ['', ''];
