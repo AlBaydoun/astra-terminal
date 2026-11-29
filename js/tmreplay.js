@@ -85,6 +85,15 @@ const Replay = {
   sigOf(t){ const o = t.orig; let s = ''; try { if (o && typeof Explorer !== 'undefined') s = Explorer.triggerOf(o); } catch(e){} s = s || (o && (o.trigger || o.model)) || 'Not recorded'; return s === t.bot || s === t.botName ? 'Not recorded' : s; },
 
   /* ---------- the room ---------- */
+  /* the trades strip and "What mattered": under the chart (beside the tall side column, no empty gap), or at the bottom
+     with the chart held in view while the side column scrolls past (astra_replay_below; the button in the head switches) */
+  LKEY: 'astra_replay_below',
+  under(){ try { return localStorage.getItem(this.LKEY) !== '0'; } catch(e){ return true; } },
+  layout(){ const host = this.host, wrap = host && host.querySelector('.rpWrap'), main = wrap && wrap.querySelector('.rpMain'), stage = this.$('rpStage'), strip = this.$('auStrip'), audit = this.$('auAudit'); if (!main || !stage || !strip || !audit) return;
+    let c = this.$('rpCenter'); if (!c){ c = document.createElement('div'); c.id = 'rpCenter'; c.className = 'rpCenter'; main.insertBefore(c, stage); c.appendChild(stage); }
+    const u = this.under(); if (u){ c.appendChild(strip); c.appendChild(audit); } else { wrap.appendChild(strip); wrap.appendChild(audit); } wrap.classList.toggle('rpStick', !u);
+    let b = this.$('rpBelowBtn'); const head = wrap.querySelector('.rpHead'); if (!b && head){ b = document.createElement('button'); b.type = 'button'; b.id = 'rpBelowBtn'; b.className = 'rpBelowBtn'; head.appendChild(b); b.addEventListener('click', e => { e.stopPropagation(); try { localStorage.setItem(this.LKEY, this.under() ? '0' : '1'); } catch(x){} this.layout(); try { Autopsy.strip(); Autopsy.paintAudit(); } catch(x){} this.draw(); }); }
+    if (b){ b.textContent = u ? '⇩ What mattered: under the chart' : '⇧ What mattered: at the bottom'; b.title = u ? 'The trades strip and What mattered sit under the chart. Press: put them at the bottom, with the chart held in view while you scroll' : 'The trades strip and What mattered sit at the bottom; the chart stays in view while the side column scrolls. Press: put them under the chart'; b.setAttribute('aria-pressed', String(u)); } },
   async show(host){
     this.host = host; this.layers();
     if (!host.dataset.rp){ host.dataset.rp = '1'; host.tabIndex = 0;
@@ -98,6 +107,7 @@ const Replay = {
         if (e.key === ' '){ e.preventDefault(); this.playing ? this.pause() : this.play(); } else if (e.key === 'ArrowRight'){ e.preventDefault(); this.step(1); } else if (e.key === 'ArrowLeft'){ e.preventDefault(); this.step(-1); } else if (e.key === 'Home'){ e.preventDefault(); this.jump(this.V.iE); } else if (e.key === 'End'){ e.preventDefault(); this.jump(this.V.iX); } else if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); this.fullscreen(); } else if (/^[mhvp]$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); const T = { m: 'measure', h: 'hl', v: 'vl', p: 'ink' }[e.key.toLowerCase()]; this.setTool(this.tool === T ? 'pan' : T); } else return; e.stopPropagation(); });
       window.addEventListener('resize', () => { if (this.host && this.host.offsetParent !== null) this.draw(); });
     }
+    this.layout();
     Autopsy.host = host; Autopsy.load(); await Autopsy.collect(); this.paintFilters(); this.paintList(); Autopsy.strip(); Autopsy.paintAudit();
     const want = Autopsy.want; Autopsy.want = null; if (want && Autopsy.trades.some(t => t.id === want)) Autopsy.filter = { src: 'all', bot: '', out: 'all' };
     const id = want && Autopsy.trades.some(t => t.id === want) ? want : this.t ? this.t.id : (Autopsy.rows()[0] || {}).id;

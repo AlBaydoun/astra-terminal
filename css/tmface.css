@@ -2436,6 +2436,16 @@ html #tsTradeHost #botBody[data-sidetrade][data-sidelive] .blPart:is([data-blpar
 .tmiTagEmpty { display: flex; gap: 14px; align-items: center; padding: 6px 2px; } .tmiTagEmpty b { font-size: 34px; } .tmiTagEmpty p { margin: 0; color: #9FB0CE; font-size: 12.5px; line-height: 1.6; max-width: 720px; }
 .tmiTgI { text-decoration: none; letter-spacing: 1px; }
 @media (prefers-reduced-motion: reduce) { .tgTray .pop, .tgTray .pop::after { animation: none; } .tgT i, .tgFlames button { transition: none; } }
+/* the Replay: the trades strip and What mattered under the chart, or at the bottom with the chart held in view (js/tmreplay.js) */
+.rpCenter { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.rpWrap.rpStick .rpCenter { position: sticky; top: 8px; }
+.rpBelowBtn { height: 30px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(126,156,224,.2); background: #0C1322; color: #9FB0CE; font: 600 11.5px Inter, sans-serif; cursor: pointer; } .rpBelowBtn:hover { color: #E6EEFF; border-color: rgba(79,216,247,.45); } .rpBelowBtn:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 2px; }
+/* the layers card's rows keep their own height inside its scrolling list (they were squeezed on top of each other) */
+.rpStackCard .skRows > .skRow, .skPanel .skRows > .skRow { flex: none; }
+/* the Deep Dive's search: what it found, and the exact filters it points at */
+.tmiSuggest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 12px; border: 1px solid rgba(79,216,247,.25); background: rgba(79,216,247,.05); } .tmiSuggest > span { color: #9FB0CE; font-size: 12px; margin-right: 4px; } .tmiSuggest > span b { color: #4FD8F7; font-family: 'JetBrains Mono', monospace; }
+.tmiSug { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 15px; border: 1px solid rgba(126,156,224,.22); background: #0C1322; color: #E6EEFF; font: 500 12px Inter, sans-serif; cursor: pointer; } .tmiSug:hover { border-color: rgba(79,216,247,.6); background: rgba(79,216,247,.1); } .tmiSug:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 1px; }
+.tmiSug small { color: #7C8BA8; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; } .tmiSug b { font-weight: 600; } .tmiSug em { font-style: normal; font: 600 10.5px 'JetBrains Mono', monospace; color: #9FB0CE; } .tmiSug em.up { color: #3DDC97; } .tmiSug em.dn { color: #FF6B7A; }
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @media (max-height: 940px) { #tmDock button { min-height: 44px; gap: 2px; padding: 4px 2px; } #tmDock button svg { width: 19px; height: 19px; } #tmDock .tmLogo { width: 40px; height: 40px; margin-bottom: 4px; } }

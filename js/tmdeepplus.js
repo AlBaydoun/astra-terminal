@@ -52,8 +52,9 @@ const D = {
       return this.trades.filter(t => { if (t.src !== f.src || t.t1 < since || t.t1 >= until) return false; if (on('bot') && t.bot !== f.bot) return false; if (on('sym') && t.sym !== f.sym) return false; if (on('tf') && t.tf !== f.tf) return false; if (on('dir') && String(t.dir) !== f.dir) return false; if (on('reason') && this.reasonOf(t) !== f.reason) return false;
         if (on('dow') && String(new Date(t.t0).getDay()) !== f.dow) return false; if (on('hour') && String(new Date(t.t0).getHours()) !== f.hour) return false; if (on('day') && this.dayKey(t.t1) !== f.day) return false;
         if (on('hrs') && !D.hrsIn(new Date(t.t0).getHours(), f.hrs)) return false; if (on('tag') && !(typeof TradeTags !== 'undefined' && TradeTags.of(t).includes(f.tag))) return false; if (on('size') && !D.sizeIn(t, f.size)) return false;
-        if (on('sig') || on('mkt') || on('trend') || on('hold') || on('res') || on('hand') || q){ const m = this.meta(t); if (on('sig') && m.sig !== f.sig) return false; if (on('mkt') && m.mkt !== f.mkt) return false; if (on('trend') && m.trend !== f.trend) return false; if (on('hold') && m.hold !== f.hold) return false; if (on('res') && m.res !== f.res) return false; if (on('hand') && m.closer !== f.hand) return false;
-          if (q && !(String(t.sym).toLowerCase().includes(q) || String(t.botName || t.bot).toLowerCase().includes(q) || m.sig.toLowerCase().includes(q))) return false; }
+        if (q && !D.hayHas(t, q)) return false;
+        if (on('sig') || on('mkt') || on('trend') || on('hold') || on('res') || on('hand')){ const m = this.meta(t); if (on('sig') && m.sig !== f.sig) return false; if (on('mkt') && m.mkt !== f.mkt) return false; if (on('trend') && m.trend !== f.trend) return false; if (on('hold') && m.hold !== f.hold) return false; if (on('res') && m.res !== f.res) return false; if (on('hand') && m.closer !== f.hand) return false;
+          }
         if (!sk('rules')) for (const r of D.st().rules) if (r.on !== false && !D.ruleOk(t, r)) return false;
         return true; }); };
     const click = I.click.bind(I);
@@ -149,12 +150,12 @@ const D = {
       '<span class="tmiSegs"><button type="button" class="tmiChip' + (isDay(today) ? ' on' : '') + '" data-i="day2:today" aria-pressed="' + isDay(today) + '">Today</button><button type="button" class="tmiChip' + (isDay(yest) ? ' on' : '') + '" data-i="day2:yest" aria-pressed="' + isDay(yest) + '">Yesterday</button>' + chip('period', '7', '7 days') + chip('period', '30', '30 days') + chip('period', '90', '90 days') + chip('period', 'all', 'All') + '</span>' +
       '<button type="button" class="tmiWhenBtn' + (f.from || f.to ? ' set' : '') + '" data-i="when:1" aria-haspopup="dialog" title="Choose the days on a timeline or a calendar, and the hours"><i class="tmiWhenIco" aria-hidden="true"><b></b><b></b><b></b></i><span><small>WHEN</small>' + E(this.whenLabel()) + '</span></button>' +
       '<span class="tmiSegs tmiTod" role="group" aria-label="Time of day"><button type="button" class="tmiChip' + (f.hrs ? '' : ' on') + '" data-i="hrsx:1">Any time</button>' + this.TOD.map(([v, l, t]) => chip('hrs', v, l, t + ' on your clock (when the trade opened)')).join('') + '</span>' +
-      '<label class="tmiSearch"><input type="search" data-iq="1" placeholder="Search instrument, bot, signal" value="' + E(f.q) + '" aria-label="Search the trades"></label>' +
+      '<label class="tmiSearch"><input type="search" data-iq="1" placeholder="Search anything: ethusd, manual trading bot, crypto…" value="' + E(f.q) + '" aria-label="Search the trades"></label>' +
       '<button type="button" class="tmiChip tmiMoreBtn' + (D.menus ? ' on' : '') + '" data-i="more:1" aria-expanded="' + D.menus + '">⚙ Every filter</button>' +
       '<button type="button" class="tmiChip tmiMoreBtn' + (D.rulesOpen ? ' on' : '') + '" data-i="rules:1" aria-expanded="' + D.rulesOpen + '" title="Your own rules: result, R, minutes, hour, weekday, instrument, bot, signal…">ƒ Rules' + (rOn ? ' <em class="tmiCount">' + rOn + '</em>' : '') + '</button>' +
       '<button type="button" class="tmiChip tmiMoreBtn' + (D.arr ? ' on' : '') + '" data-i="arr:1" aria-expanded="' + D.arr + '" title="Every section: show or hide, order, width, fold · and keep the whole page as a view">▦ Sections</button>' +
       tags.map(([k, l]) => '<button type="button" class="tmiTag" data-i="f:' + k + '=' + E(f[k]) + '">' + E(l) + ' ✕</button>').join('') + (tags.length ? '<button type="button" class="tmiTag clear" data-i="clear:1">Clear all</button>' : '') + '</div>' +
-      (D.menus ? '<div class="tmiCard tmiMenus">' + menus + '</div>' : '') + (D.rulesOpen ? this.rulesHtml(I) : '') + (D.arr ? this.arrHtml(I, live) : '');
+      (f.q ? this.suggestHtml(I, f.q, names) : '') + (D.menus ? '<div class="tmiCard tmiMenus">' + menus + '</div>' : '') + (D.rulesOpen ? this.rulesHtml(I) : '') + (D.arr ? this.arrHtml(I, live) : '');
     /* the sections */
     const pf = s.pf >= 99 ? '∞' : I.num(s.pf, 2), tradeAct = t => t ? 'trade:' + t.id : '', sigs = () => top('sig', t => M(t).sig, 12), TL = this.tall.bind(this);
     const B = {
@@ -232,6 +233,28 @@ const D = {
       h += I.bars(E(TG.GNAME[gk] || gk), rows, { sel: f.tag, act: g => 'f:tag=' + g.k, label: g => { const T = TG.info(g.k); return T.icon + ' ' + T.text; }, note: rows.reduce((a, g) => a + g.n, 0) + ' tags' }); }
     return h + '</div></div>'; },
 
+  /* ---------- the search: everything a trade carries, as words ---------- */
+  hay0: new WeakMap(),
+  hay(t){ const I = this.I || Info; let h = this.hay0.get(t);
+    if (!h){ const m = I.meta(t), d = new Date(t.t1), d0 = new Date(t.t0), w = [];
+      w.push(t.sym, I.sym(t.sym), t.bot, t.botName, m.sig, m.mkt, t.tf, m.trend, I.reasonOf(t), t.reason, m.closer, m.hold, m.res, t.pnl > 0 ? 'win winner profit' : 'loss loser', t.dir > 0 ? 'buy long' : 'sell short', t.src === 'live' ? 'live real' : 'paper', m.hand ? 'by hand manual' : '');
+      w.push(d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), I.dayKey(t.t1), d0.toLocaleDateString('en-GB', { weekday: 'long' }), String(d0.getHours()).padStart(2, '0') + ':00');
+      const o = t.orig || {}; for (const k of ['model', 'trigger', 'comment', 'note', 'strategy']) if (o[k]) w.push(o[k]); if (Array.isArray(t.why)) w.push(...t.why);
+      h = w.filter(Boolean).join(' ').toLowerCase(); this.hay0.set(t, h); }
+    /* what changes while you work: its tags and its notes */
+    let x = ''; try { if (typeof TradeTags !== 'undefined') x += ' ' + TradeTags.words(t); } catch(e){} try { if (typeof TradePlus !== 'undefined') x += ' ' + TradePlus.notes(TradePlus.keyOf(t)).map(n => n.x).join(' '); } catch(e){}
+    return h + x.toLowerCase(); },
+  hayHas(t, q){ const h = this.hay(t); return String(q).toLowerCase().split(/\s+/).filter(Boolean).every(w => h.includes(w)); },
+  /* while you type: the exact filters your words point at, with how many trades each has */
+  suggestHtml(I, q, names){ const E = I.esc.bind(I), ws = String(q).toLowerCase().split(/\s+/).filter(Boolean), M = t => I.meta(t), all = I.trades.filter(t => t.src === I.f.src), out = [];
+    const dims = [['sym', 'Instrument', t => t.sym, v => I.sym(v)], ['bot', 'Bot', t => t.bot, v => names.get(v) || v], ['sig', 'Signal', t => M(t).sig], ['mkt', 'Market', t => M(t).mkt], ['tf', 'Timeframe', t => t.tf], ['trend', 'Trend', t => M(t).trend], ['reason', 'How it ended', t => I.reasonOf(t)], ['hand', 'Who closed it', t => M(t).closer], ['hold', 'Held for', t => M(t).hold]];
+    for (const [k, lab, kf, nm] of dims){ const g = I.group(all, kf); for (const x of g.values()){ const text = String(nm ? nm(x.k) : x.k), hs = (text + ' ' + x.k + ' ' + lab).toLowerCase(); if (ws.every(w => hs.includes(w))) out.push({ k, lab, v: x.k, text, n: x.n, net: x.net }); } }
+    if (typeof TradeTags !== 'undefined'){ const by = new Map(); for (const t of all) for (const id of TradeTags.of(t)){ const g = by.get(id) || { n: 0, net: 0 }; g.n++; g.net += t.pnl; by.set(id, g); }
+      for (const [id, g] of by){ const T = TradeTags.info(id); if (ws.every(w => (T.text + ' tag ' + id).toLowerCase().includes(w))) out.push({ k: 'tag', lab: 'Tag', v: id, text: T.icon + ' ' + T.text, n: g.n, net: g.net }); } }
+    const hits = I.rows().length; out.sort((a, b) => b.n - a.n);
+    return '<div class="tmiSuggest"><span><b>' + hits + '</b> ' + (hits === 1 ? 'trade has' : 'trades have') + ' “' + E(q) + '” somewhere' + (out.length ? ' · or use exactly:' : '') + '</span>' +
+      out.slice(0, 12).map(o => '<button type="button" class="tmiSug" data-i="qpick:' + E(o.k) + '=' + E(o.v) + '" title="Only ' + E(o.lab.toLowerCase()) + ' = ' + E(o.text) + '"><small>' + E(o.lab) + '</small><b>' + E(o.text) + '</b><em class="' + I.cls(o.net) + '">' + o.n + '</em></button>').join('') + '</div>'; },
+
   /* ---------- your rules ---------- */
   rulesHtml(I){ const S = this.st(), E = I.esc.bind(I), V = S.views, vn = Object.keys(V);
     return '<div class="tmiCard tmiRules"><h3>Your rules<small>every rule that is on must hold for a trade to be counted · they stay until you remove them</small></h3>' +
@@ -275,6 +298,7 @@ const D = {
       if (a === 'use' && S.views[n]){ const w = S.views[n]; Object.assign(I.f, w.f || {}); for (const x of D.K) if (I.f[x] == null) I.f[x] = ''; S.rules = JSON.parse(JSON.stringify(w.rules || [])); S.order = (w.order || []).slice(); S.hide = Object.assign({}, w.hide); S.fold = Object.assign({}, w.fold); S.size = Object.assign({}, w.size); S.tall = Object.assign({}, w.tall); save(); return true; }
       if (a === 'del'){ delete S.views[n]; save(); return true; } return true; }
     if (k === 'day2'){ const key = I.dayKey(Date.now() - (v === 'yest' ? 86400000 : 0)); if (I.f.from === key && I.f.to === key){ I.f.from = ''; I.f.to = ''; I.f.period = 'all'; } else { I.f.from = key; I.f.to = key; I.f.period = 'custom'; I.f.day = ''; } re(); return true; }
+    if (k === 'qpick'){ const j = v.indexOf('='), key = v.slice(0, j); if (this.K.includes(key)){ I.f[key] = v.slice(j + 1); I.f.q = ''; } re(); return true; }
     if (k === 'hrsx'){ I.f.hrs = ''; I.f.hour = ''; re(); return true; }
     if (k === 'day2x'){ I.f.from = v; I.f.to = v; I.f.period = 'custom'; I.f.day = ''; this._pickOn = false; re(); return true; }
     if (k === 'when'){ this.whenToggle(e && e.target.closest('[data-i]')); return true; }
