@@ -4,7 +4,8 @@
    beside the chart and the Replay's "signals board, when it opened". A press on a group's header folds it: its
    lights shrink to a row of coloured dots (still pressable, each with its name on hover), and a second press
    opens it again. A double-click on a header folds or opens every group in that place. Remembered per place
-   (astra_sig_fold). It draws; it changes no reading. */
+   (astra_sig_fold). The Live Dive's own groups (Period, Hours each day, Weekdays, Timeframes) fold the same way.
+   It draws; it changes no reading. */
 'use strict';
 const SigFold = window.SigFold = {
   KEY: 'astra_sig_fold',
@@ -14,11 +15,11 @@ const SigFold = window.SigFold = {
   put(o){ try { localStorage.setItem(this.KEY, JSON.stringify(o)); } catch(e){} this.apply(); },
   /* the folded groups as words on the page's root, read by the rules below */
   apply(){ this.extra(); const o = this.st(), w = []; for (const p of Object.keys(this.PLACES)) for (const f of Object.keys(o[p] || {})) if (o[p][f]) w.push(p + '-' + f); document.documentElement.dataset.sfold = w.join(' ');
-    document.querySelectorAll(this.HEADS).forEach(h => { const g = this.where(h); if (!g) return; const on = !!(o[g.p] || {})[g.f]; if (h.getAttribute('aria-expanded') !== String(!on)) h.setAttribute('aria-expanded', String(!on)); if (!h.hasAttribute('tabindex')){ h.tabIndex = 0; h.setAttribute('role', 'button'); h.title = g.f === 'top' ? 'Fold or unfold the dial, the countdowns and the legend' : g.f === 'foot' ? 'Fold or unfold this note' : 'Fold or unfold this part (double-click: every part)'; } }); },
-  HEADS: '.sgBlock[data-sgb] > h5, #rpSig .rsFam[data-rsf] > h6, #sgWrap > .sgVerdict, #sgWrap > .sgFoot',
-  where(h){ if (h.matches('#sgWrap > .sgVerdict')) return { p: 'b', f: 'top' }; if (h.matches('#sgWrap > .sgFoot')) return { p: 'b', f: 'foot' }; const b = h.closest('.sgBlock[data-sgb]'); if (b) return { p: 'b', f: b.dataset.sgb }; const r = h.closest('.rsFam[data-rsf]'); if (r) return { p: 'r', f: r.dataset.rsf }; return null; },
+    document.querySelectorAll(this.HEADS).forEach(h => { const g = this.where(h); if (!g) return; const on = !!(o[g.p] || {})[g.f]; if (h.getAttribute('aria-expanded') !== String(!on)) h.setAttribute('aria-expanded', String(!on)); if (g.p === 'j' && h.parentElement.classList.contains('sfJm') !== on) h.parentElement.classList.toggle('sfJm', on); if (!h.hasAttribute('tabindex')){ h.tabIndex = 0; h.setAttribute('role', 'button'); h.title = g.f === 'top' ? 'Fold or unfold the dial, the countdowns and the legend' : g.f === 'foot' ? 'Fold or unfold this note' : 'Fold or unfold this part (double-click: every part)'; } }); },
+  HEADS: '.sgBlock[data-sgb] > h5, #rpSig .rsFam[data-rsf] > h6, #sgWrap > .sgVerdict, #sgWrap > .sgFoot, .jmGroup > h4:first-child',
+  where(h){ if (h.matches('.jmGroup > h4:first-child')) return { p: 'j', f: h.textContent.trim().slice(0, 40) }; if (h.matches('#sgWrap > .sgVerdict')) return { p: 'b', f: 'top' }; if (h.matches('#sgWrap > .sgFoot')) return { p: 'b', f: 'foot' }; const b = h.closest('.sgBlock[data-sgb]'); if (b) return { p: 'b', f: b.dataset.sgb }; const r = h.closest('.rsFam[data-rsf]'); if (r) return { p: 'r', f: r.dataset.rsf }; return null; },
   toggle(p, f){ const o = this.st(); o[p] = o[p] || {}; if (o[p][f]) delete o[p][f]; else o[p][f] = 1; this.put(o); },
-  all(p){ const o = this.st(), cur = o[p] || {}, ids = p === 'b' ? [...document.querySelectorAll('.sgBlock[data-sgb]')].map(b => b.dataset.sgb) : this.FAMS, anyOpen = ids.some(f => !cur[f]); o[p] = {}; if (anyOpen) for (const f of ids) o[p][f] = 1; this.put(o); },
+  all(p){ const o = this.st(), cur = o[p] || {}, ids = p === 'j' ? [...document.querySelectorAll('.jmGroup > h4:first-child')].filter(h => h.offsetParent !== null).map(h => h.textContent.trim().slice(0, 40)) : p === 'b' ? [...document.querySelectorAll('.sgBlock[data-sgb]')].map(b => b.dataset.sgb) : this.FAMS, anyOpen = ids.some(f => !cur[f]); o[p] = {}; if (anyOpen) for (const f of ids) o[p][f] = 1; this.put(o); },
   /* the board's other parts (the agreement bot, right now, …) fold as a whole: only their header stays */
   _xs: null,
   extra(){ const st = document.getElementById('sigFoldCss'); if (!st) return; this._xs = this._xs || new Set(this.FAMS); const add = [];
