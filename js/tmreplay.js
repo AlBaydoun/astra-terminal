@@ -34,7 +34,33 @@ const Replay = {
   sg(v, d = 2, u = ''){ if (v == null || !isFinite(v)) return '–'; const z = Math.abs(v) < 0.5 * Math.pow(10, -d); return (z ? '' : v > 0 ? '+' : '−') + this.num(Math.abs(v), d) + u; },
   px(p){ const a = Math.abs(p), d = a >= 1000 ? 1 : a >= 100 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : 5; return Number(p).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); },
   sym(s){ return String(s).replace(/\.(s|m|std)$/i, ''); },
-  when(sec, t){ const d = new Date((sec - Autopsy.shift(t.sym, sec)) * 1000); return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + d.toTimeString().slice(0, 5); },
+  when(sec, t){ if (tfSeconds(t.tf) >= 86400){ const u = new Date(sec * 1000); return u.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }); }
+    const d = new Date((sec - Autopsy.shift(t.sym, sec)) * 1000); return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + d.toTimeString().slice(0, 5); },
+  /* the time axis under the chart, in your clock: a mark at every round hour (or day, week, month) that fits, each
+     right under its own candle, with the entry and the exit as coloured badges under theirs. MT5 candles are stamped in
+     the broker's clock, so that is taken off first; daily and weekly candles are the broker's calendar days and keep their date. */
+  axisT(c, g){ const { a, b, X, cw, W, padR, Hh, P, t, iE, iX, C } = g, tfS = tfSeconds(t.tf) || 60, day = tfS >= 86400, y = Hh - 7, MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], p2 = n => String(n).padStart(2, '0');
+    const loc = i => { const s = P.t[i]; if (day){ const u = new Date(s * 1000); return { Y: u.getUTCFullYear(), M: u.getUTCMonth(), D: u.getUTCDate(), h: 0, m: 0, dn: Math.floor(s / 86400) }; }
+      const d = new Date((s - Autopsy.shift(t.sym, s)) * 1000); return { Y: d.getFullYear(), M: d.getMonth(), D: d.getDate(), h: d.getHours(), m: d.getMinutes(), dn: Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5) }; };
+    /* the step: the smallest round span whose marks stay about 80 px apart */
+    const STEPS = [60, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800, 2592000, 7776000, 31536000], need = 80 / Math.max(0.5, cw) * tfS, st = STEPS.find(s => s >= need && s >= tfS) || 31536000;
+    const key = L => st >= 31536000 ? L.Y : st >= 2592000 ? Math.floor((L.Y * 12 + L.M) / Math.round(st / 2592000)) : st >= 604800 ? Math.floor((L.dn + 3) / 7) : st >= 86400 ? Math.floor(L.dn / (st / 86400)) : L.dn * 1440 + Math.floor((L.h * 60 + L.m) / (st / 60));
+    const text = L => st >= 31536000 ? String(L.Y) : st >= 2592000 ? (L.M ? MO[L.M] : String(L.Y)) : st >= 86400 ? L.D + ' ' + MO[L.M] : (L.h === 0 && L.m === 0) ? L.D + ' ' + MO[L.M] : p2(L.h) + ':' + p2(L.m);
+    const right = W - padR, used = [], free = (x, w) => x - w / 2 >= 2 && x + w / 2 <= right - 2 && used.every(u => x + w / 2 + 8 < u[0] || x - w / 2 - 8 > u[1]), take = (x, w) => used.push([x - w / 2, x + w / 2]);
+    c.textBaseline = 'alphabetic'; c.textAlign = 'center';
+    /* the entry and the exit first, so they are never covered */
+    const win = (t.exit - t.entry) * (t.dir > 0 ? 1 : -1) >= 0;
+    const hhmm = i => { const L = loc(i); return day ? L.D + ' ' + MO[L.M] : p2(L.h) + ':' + p2(L.m); }, seen = i => i != null && i >= a && i <= b; c.font = '700 10px Inter, sans-serif';
+    const near = seen(iE) && seen(iX) && iX !== iE && Math.abs(X(iX) - X(iE)) < (c.measureText('in ' + hhmm(iE)).width + c.measureText('out ' + hhmm(iX)).width) / 2 + 22;
+    const badges = near ? [[iE, C.cy, 'in ' + hhmm(iE) + ' → out ' + hhmm(iX), (X(iE) + X(iX)) / 2]] : [[iE, C.cy, seen(iE) ? 'in ' + hhmm(iE) : ''], [iX, win ? C.up : C.dn, seen(iX) && iX !== iE ? 'out ' + hhmm(iX) : '']];
+    for (const [i, col, s, at] of badges){ if (!s) continue; const w = c.measureText(s).width + 12, x = Math.max(w / 2 + 2, Math.min(right - w / 2 - 2, at != null ? at : X(i)));
+      if (!free(x, w)) continue; take(x, w); c.fillStyle = 'rgba(7,12,23,.92)'; c.strokeStyle = col; c.lineWidth = 1; c.beginPath(); c.roundRect(x - w / 2, y - 11, w, 15, 5); c.fill(); c.stroke(); c.fillStyle = col; c.fillText(s, x, y);
+      c.globalAlpha = .7; for (const [j, cc] of near ? [[iE, C.cy], [iX, win ? C.up : C.dn]] : [[i, col]]){ c.strokeStyle = cc; c.beginPath(); c.moveTo(Math.round(X(j)) + 0.5, y - 17); c.lineTo(Math.round(X(j)) + 0.5, y - 11); c.stroke(); } c.globalAlpha = 1; }
+    /* the round marks */
+    let prev = a > 0 ? key(loc(a - 1)) : null;
+    for (let i = a; i <= b; i++){ if (!P.t[i]) continue; const L = loc(i), k = key(L); if (k === prev) continue; prev = k; const s = text(L), big = st < 86400 ? (L.h === 0 && L.m === 0) : st < 2592000 ? L.D === 1 : L.M === 0;
+      c.font = (big ? '600 ' : '') + '10px Inter, sans-serif'; const x = X(i), w = c.measureText(s).width; if (!free(x, w)) continue; take(x, w);
+      c.fillStyle = big ? C.text : C.dim; c.fillText(s, x, y); c.strokeStyle = 'rgba(126,156,224,.3)'; c.lineWidth = 1; c.beginPath(); c.moveTo(Math.round(x) + 0.5, y - 15); c.lineTo(Math.round(x) + 0.5, y - 11); c.stroke(); } },
   /* the order the chart's layers are painted in, bottom first; the Stack card (js/tmstack.js) changes it */
   SKEY: 'astra_replay_stack', PAINT_DEFAULT: ['zones', 'vol', 'candles', 'bb', 'ma', 'vwap', 'st', 'channel', 'events', 'fvg', 'ob', 'bos', 'sweep', 'div', 'sig', 'draws', 'trade'],
   paintOrder(){ if (!this._po){ const D = this.PAINT_DEFAULT; let o = []; try { o = JSON.parse(localStorage.getItem(this.SKEY) || '[]') || []; } catch(e){} o = Array.isArray(o) ? o.filter((k, i) => D.includes(k) && o.indexOf(k) === i) : [];
@@ -265,7 +291,7 @@ const Replay = {
       c.setLineDash([3, 4]); c.font = '10px JetBrains Mono, monospace'; for (const lv of (wt ? [-53, 0, 53] : [30, 50, 70])){ const y = Math.round(Yo(lv)) + 0.5; c.strokeStyle = 'rgba(126,156,224,.2)'; c.beginPath(); c.moveTo(0, y); c.lineTo(W - padR, y); c.stroke(); c.fillStyle = C.dim; c.textAlign = 'left'; c.fillText(String(lv), W - padR + 8, y); } c.setLineDash([]);
       const ln = (arr, col) => { c.strokeStyle = col; c.lineWidth = 1.5; c.beginPath(); let on = false; for (let i = a; i <= cur; i++){ const v = arr[i]; if (v !== v){ on = false; continue; } on ? c.lineTo(X(i), Yo(v)) : c.moveTo(X(i), Yo(v)); on = true; } c.stroke(); }; ln(A, C.cy); if (wt) ln(I.wt.wt2, C.am);
       c.fillStyle = C.dim; c.font = '600 10px Inter, sans-serif'; c.fillText(wt ? 'WaveTrend' : 'RSI 14', 8, y0 + 8); }
-    c.fillStyle = C.dim; c.font = '10px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; for (const i of [a + Math.round(n * 0.08), iE, iX, b - Math.round(n * 0.05)]){ if (i < a || i > b) continue; c.fillText(this.when(P.t[i], t).slice(4), Math.max(52, Math.min(W - padR - 52, X(i))), Hh - 7); }
+    this.axisT(c, { a, b, X, cw, W, padR, Hh, P, t, iE, iX, C });
     if (this.hov != null && this.hy != null && this.hy < mainH){ const x = Math.round(X(this.hov)) + 0.5, y = Math.round(this.hy) + 0.5, p = hi - (this.hy - 8) / (mainH - 16) * (hi - lo); c.strokeStyle = 'rgba(230,238,255,.35)'; c.lineWidth = 1; c.setLineDash([2, 3]); c.beginPath(); c.moveTo(x, 0); c.lineTo(x, mainH); c.moveTo(0, y); c.lineTo(W - padR, y); c.stroke(); c.setLineDash([]); c.fillStyle = '#E6EEFF'; c.fillRect(W - padR + 2, y - 8, padR - 4, 16); c.fillStyle = '#04121A'; c.font = '11px JetBrains Mono, monospace'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(this.px(p), W - padR + 7, y); }
     this.beacons(X, Y, W - padR, mainH);
   },
