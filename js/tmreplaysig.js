@@ -65,10 +65,25 @@ const ReplaySig = window.ReplaySig = {
     cards.forEach((c, i) => { const sm = c.querySelector(':scope > small'); if (!sm) return; if (!c.dataset.rpk) c.dataset.rpk = sm.textContent.trim(); c.dataset.rpi = String(i);
       if (!sm.querySelector('.rpMv')) sm.insertAdjacentHTML('beforeend', '<span class="rpMv"><button type="button" data-rpmv="-1" title="Move this section up" aria-label="Move this section up">▲</button><button type="button" data-rpmv="1" title="Move this section down" aria-label="Move this section down">▼</button></span>'); });
     const rank = c => { const k = saved.indexOf(c.dataset.rpk); return k < 0 ? 1000 + (+c.dataset.rpi) : k; }, sorted = cards.slice().sort((a, b) => rank(a) - rank(b));
+    const F = this.folds(); cards.forEach(c => { const on = F.includes(c.dataset.rpk), sm = c.querySelector(':scope > small'); c.classList.toggle('rpFold', on); if (sm){ sm.tabIndex = 0; sm.setAttribute('role', 'button'); sm.setAttribute('aria-expanded', String(!on)); sm.title = (on ? 'Open' : 'Fold') + ' this section (double-click: every section)'; } }); this.foldAudit();
     sorted.forEach((c, k) => { c.style.order = String(k); const b = c.querySelectorAll(':scope > small .rpMv button'); if (b[0]) b[0].disabled = k === 0; if (b[1]) b[1].disabled = k === sorted.length - 1; }); return sorted; },
   moveCard(card, d){ const sorted = this.sections() || [], k = sorted.indexOf(card), j = k + d; if (k < 0 || j < 0 || j >= sorted.length) return; const t = sorted[k]; sorted[k] = sorted[j]; sorted[j] = t;
     try { localStorage.setItem(this.OKEY, JSON.stringify(sorted.map(c => c.dataset.rpk))); } catch(e){} this.sections(); card.classList.remove('rpMoved'); void card.offsetWidth; card.classList.add('rpMoved'); card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
+  /* folding: one click on a section's title folds it to its title, a double-click folds or opens every one (astra_replay_fold) */
+  FKEY: 'astra_replay_fold', AUDIT: 'WHAT MATTERED',
+  folds(){ try { const s = JSON.parse(localStorage.getItem(this.FKEY) || '[]'); return Array.isArray(s) ? s : []; } catch(e){ return []; } },
+  setFolds(F){ try { localStorage.setItem(this.FKEY, JSON.stringify(F)); } catch(e){} this.sections(); this.foldAudit(); },
+  fold(k){ const F = this.folds(), i = F.indexOf(k); if (i < 0) F.push(k); else F.splice(i, 1); this.setFolds(F); },
+  foldAll(){ const keys = this.cards().map(c => c.dataset.rpk).filter(Boolean).concat(this.$a() ? [this.AUDIT] : []), F = this.folds(), open = keys.some(k => !F.includes(k)); this.setFolds(open ? [...new Set(F.concat(keys))] : F.filter(k => !keys.includes(k))); },
+  $a(){ return document.getElementById('auAudit'); },
+  foldAudit(){ const a = this.$a(); if (!a) return; const on = this.folds().includes(this.AUDIT), h = a.querySelector('.auAuditHead h2'); a.classList.toggle('rpFold', on); if (h){ h.tabIndex = 0; h.setAttribute('role', 'button'); h.setAttribute('aria-expanded', String(!on)); h.title = (on ? 'Open' : 'Fold') + ' this section (double-click: every section)'; } },
   init(){ if (this._on) return; this._on = true;
+    const title = e => { const t = e.target.closest && e.target.closest('#rpSide > .rpCard > small, #auAudit .auAuditHead h2'); if (!t || e.target.closest('button, a, input, select, textarea, label')) return null; return t; }, keyOf = t => t.matches('h2') ? this.AUDIT : (t.closest('.rpCard') || {}).dataset && t.closest('.rpCard').dataset.rpk;
+    document.addEventListener('click', e => { const t = title(e); if (!t) return; const k = keyOf(t); if (!k) return; clearTimeout(this._ft); this._ft = setTimeout(() => this.fold(k), 220); });
+    document.addEventListener('dblclick', e => { const t = title(e); if (!t) return; clearTimeout(this._ft); e.preventDefault(); this.foldAll(); });
+    document.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const t = title(e); if (!t) return; const k = keyOf(t); if (!k) return; e.preventDefault(); e.stopPropagation(); this.fold(k); }, true);
+    /* What mattered is drawn again by its own code: its fold is put back each time */
+    if (typeof Autopsy !== 'undefined' && Autopsy.paintAudit && !Autopsy._rfWrap){ Autopsy._rfWrap = true; const pa = Autopsy.paintAudit.bind(Autopsy); Autopsy.paintAudit = (...a) => { const r = pa(...a); try { this.foldAudit(); } catch(x){} return r; }; }
     document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('#rpSig [data-rstf], #rpSig [data-rsl], #rpSide [data-rpmv]'); if (!el) return;
       if (el.dataset.rpmv){ e.preventDefault(); e.stopPropagation(); const c = el.closest('.rpCard'); if (c) this.moveCard(c, +el.dataset.rpmv); return; }
       if (el.dataset.rstf){ this.sel = el.dataset.rstf; this.paint(); return; }
