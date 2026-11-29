@@ -77,6 +77,7 @@ const ReplayExtras = {
       this.paneChart = LightweightCharts.createChart(el, { width: stage.clientWidth, height: 140, handleScroll: false, handleScale: false,
         layout: { background: { color: '#142139' }, textColor: '#c9d9ed' }, grid: { vertLines: { color: '#243650' }, horzLines: { color: '#243650' } },
         timeScale: { timeVisible: true }, rightPriceScale: { autoScale: true, minimumWidth: 96 } });
+      try { this.paneChart.applyOptions(localClock(() => T.seconds())); } catch(e){}
       T.chart.timeScale().subscribeVisibleLogicalRangeChange(r => { if (r && this.paneChart) try { this.paneChart.timeScale().setVisibleLogicalRange(r); } catch(e){} });
       new ResizeObserver(() => { if (this.paneChart) this.paneChart.applyOptions({ width: stage.clientWidth }); }).observe(stage);
     }

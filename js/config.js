@@ -41,15 +41,23 @@ function realStart(sym, stamp, tfSec){ if (tfSec >= 86400) return stamp; try { i
    The chart stamps candles with realStart's input + TZ_OFF and prints that as UTC; for MT5 that is the broker's
    clock, so the label is moved back by the broker's offset. Dates on the axis (day, month, year marks) stay as they were. */
 function axisClock(symOf, tfOf){
+  return clockFormat((t, s) => { try { return realStart(symOf(), t - TZ_OFF, s) + TZ_OFF; } catch(e){ return t; } }, () => { try { return tfSeconds(tfOf()); } catch(e){ return 0; } }, false);
+}
+/* the same for a chart whose candles carry their real UTC start (the Classic replay): shown in your clock.
+   Daily and weekly candles show their date only; an MT5 day starts at 21:00 or 22:00 UTC, so the date is read half a day later. */
+function localClock(tfSecOf){
+  return clockFormat((t, s) => s >= 86400 ? t + 43200 : t + TZ_OFF, () => { try { return +tfSecOf() || 0; } catch(e){ return 0; } }, true);
+}
+/* shown(t, tfSec) = the second to print, read in UTC; dates = also print the axis's day, month and year marks from it */
+function clockFormat(shown, tf, dates){
   const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], p2 = n => String(n).padStart(2, '0');
-  const tf = () => { try { return tfSeconds(tfOf()); } catch(e){ return 0; } };
-  const mine = t => { try { return realStart(symOf(), t - TZ_OFF, tf()) + TZ_OFF; } catch(e){ return t; } };
   const date = d => WD[d.getUTCDay()] + ' ' + p2(d.getUTCDate()) + ' ' + MO[d.getUTCMonth()] + " '" + p2(d.getUTCFullYear() % 100);
   const hm = (d, sec) => p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + (sec ? ':' + p2(d.getUTCSeconds()) : '');
   return {
     localization: { timeFormatter: t => { if (typeof t !== 'number') return t && t.year ? p2(t.day) + ' ' + MO[t.month - 1] + " '" + p2(t.year % 100) : String(t);
-      const s = tf(), d = new Date(mine(t) * 1000); return s >= 86400 ? date(d) : date(d) + '  ' + hm(d, s && s < 60); } },
-    timeScale: { tickMarkFormatter: (t, type) => { if (typeof t !== 'number' || type < 3) return null; const d = new Date(mine(t) * 1000); return hm(d, type === 4); } },
+      const s = tf(), d = new Date(shown(t, s) * 1000); return s >= 86400 ? date(d) : date(d) + '  ' + hm(d, s && s < 60); } },
+    timeScale: { tickMarkFormatter: (t, type) => { if (typeof t !== 'number') return null; if (type < 3 && !dates) return null; const d = new Date(shown(t, tf()) * 1000);
+      return type === 0 ? String(d.getUTCFullYear()) : type === 1 ? MO[d.getUTCMonth()] : type === 2 ? String(d.getUTCDate()) : hm(d, type === 4); } },
   };
 }
 
