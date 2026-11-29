@@ -124,9 +124,9 @@ const PosLines = {
   /* when a trade was opened, in your own clock: "today 20:47 · 3h 12m ago" */
   openedAt(ms){
     if (!Number.isFinite(ms) || ms <= 0) return null;
-    const d = new Date(ms), now = new Date();
+    const d = typeof Clock !== 'undefined' ? Clock.d(ms) : new Date(ms), now = typeof Clock !== 'undefined' ? Clock.d(Date.now()) : new Date();
     const hm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
-    const yest = new Date(now); yest.setDate(now.getDate() - 1);
+    const yest = new Date(+now); yest.setDate(now.getDate() - 1);
     const day = d.toDateString() === now.toDateString() ? 'today' : d.toDateString() === yest.toDateString() ? 'yesterday'
       : d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' }) + (d.getFullYear() !== now.getFullYear() ? ' ' + d.getFullYear() : '');
     const min = Math.max(0, Math.floor((Date.now() - ms) / 60000));

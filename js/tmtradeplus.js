@@ -76,8 +76,8 @@ const TradePlus = window.TradePlus = {
           for (const t of (L && L.closed) || []){ if (!t.exitTime || !t.entryTime) continue; out.push({ id: 'p:' + b.id + ':' + t.id, key: 'p:' + b.id + ':' + t.id + '@' + t.entryTime, src: 'paper', bot: b.id, botName: nm, sym: t.sym, tf: t.tf || '', dir: t.dir > 0 ? 1 : -1, entry: t.entry, exit: t.exit, sl: t.slInit || t.sl || null, tp: t.tp || null, t0: t.entryTime, t1: t.exitTime, pnl: +t.pnl || 0, r: Number.isFinite(t.r) ? t.r : null, reason: t.reason || '', touched: !!t.touched,
             note: typeof ChartPlus !== 'undefined' ? ChartPlus.noteOf(t) : '', sig: this.sigOf(t, b.id, nm) }); } } } catch(e){ console.warn('ended paper', e); } }
     else { try { for (const t of (typeof Autopsy !== 'undefined' && Autopsy.trades) || []) if (t.src === 'live') out.push(Object.assign({}, t, { key: String(t.id), note: '', sig: this.sigOf(t.orig, t.bot, t.botName) })); } catch(e){} }
-    let since = 0, until = Infinity; if (this.from || this.to){ if (this.from) since = new Date(this.from + 'T00:00:00').getTime() || 0; if (this.to) until = (new Date(this.to + 'T00:00:00').getTime() || 0) + 86400000 || Infinity; }
-    else if (this.per === 'today'){ const d = new Date(); d.setHours(0, 0, 0, 0); since = d.getTime(); } else if (this.per !== 'all') since = Date.now() - (+this.per) * 86400000;
+    let since = 0, until = Infinity; if (this.from || this.to){ if (this.from) since = Clock.parse(this.from + 'T00:00') || 0; if (this.to) until = (Clock.parse(this.to + 'T00:00') || 0) + 86400000 || Infinity; }
+    else if (this.per === 'today'){ since = Clock.dayStart(Date.now()); } else if (this.per !== 'all') since = Date.now() - (+this.per) * 86400000;
     const here = this.base(typeof STORE !== 'undefined' ? STORE.symbol : ''), chart = typeof SideTrade !== 'undefined' && SideTrade.scope === 'chart';
     this._endAll = out; return out.filter(t => t.t1 >= since && t.t1 < until && (!chart || this.base(t.sym) === here) && this.match(t)).sort((a, b) => b.t1 - a.t1); },
   /* real trades come from MetaTrader's history (a GET), read again at most every five minutes */

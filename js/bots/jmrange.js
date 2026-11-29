@@ -43,7 +43,7 @@ const JMRange = {
     return page._rangeC || (page._rangeC = this.compile(this.get(page)));
   },
   compile(r){
-    const a = r.from ? new Date(r.from).getTime() : null, b = r.to ? new Date(r.to).getTime() + 59999 : null;
+    const a = r.from ? Clock.parse(r.from) : null, b = r.to ? Clock.parse(r.to) + 59999 : null;
     const hasH = !!(r.hFrom || r.hTo);
     return { r, on: this.active(r), a, b, hasH, h1: hasH ? (this.mins(r.hFrom) ?? 0) : 0, h2: hasH ? (this.mins(r.hTo) ?? 1439) : 1439,
       tf: new Set(r.tf), dow: new Set(r.dow), sig: new Set(r.sig || []) };
@@ -58,7 +58,7 @@ const JMRange = {
     const ms = C.r.basis === 'entry' ? (t.entryTime || t.exitTime) : (t.exitTime || t.entryTime);
     if (C.a != null && !(ms >= C.a)) return false;
     if (C.b != null && !(ms <= C.b)) return false;
-    const d = new Date(ms);
+    const d = Clock.d(ms);
     if (C.hasH){ const m = d.getHours() * 60 + d.getMinutes();
       if (C.h1 <= C.h2 ? (m < C.h1 || m > C.h2) : (m < C.h1 && m > C.h2)) return false; }
     if (C.dow.size && !C.dow.has((d.getDay() + 6) % 7)) return false;
@@ -68,7 +68,7 @@ const JMRange = {
 
   stamp(d){ const p = n => this.p2(n); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); },
   preset(name){
-    const now = new Date(), day = (back, h, m) => { const d = new Date(now); d.setDate(d.getDate() - back); d.setHours(h, m, 0, 0); return this.stamp(d); };
+    const now = Clock.d(Date.now()), day = (back, h, m) => { const d = Clock.f(now); d.setDate(d.getDate() - back); d.setHours(h, m, 0, 0); return this.stamp(d); };
     if (name === 'today') return { from: day(0, 0, 0), to: '' };
     if (name === 'yesterday') return { from: day(1, 0, 0), to: day(1, 23, 59) };
     if (name === '7') return { from: day(6, 0, 0), to: '' };
@@ -142,7 +142,7 @@ const JMRange = {
     const hm = (hd, nd) => { const h = p.h === '' ? hd : +p.h, n = p.n === '' ? nd : +p.n; return (h <= 23 && n <= 59) ? this.p2(h) + ':' + this.p2(n) : null; };
     if (!isDate) return p.h === '' ? null : hm(0, key === 'hTo' ? 59 : 0);
     if (!p.d || !p.m) return null;
-    const y = p.y === '' ? new Date().getFullYear() : (p.y.length === 2 ? 2000 + +p.y : +p.y), m = +p.m, d = +p.d;
+    const y = p.y === '' ? Clock.d(Date.now()).getFullYear() : (p.y.length === 2 ? 2000 + +p.y : +p.y), m = +p.m, d = +p.d;
     if (y < 1000) return null;
     const dt = new Date(y, m - 1, d);
     if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
@@ -175,7 +175,7 @@ const JMRange = {
   },
 
   /* ---------- show the state ---------- */
-  label(v){ if (!v) return ''; const d = new Date(v); return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) + ' ' + v.slice(11); },
+  label(v){ if (!v) return ''; const d = Clock.f(v); return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: d.getFullYear() === Clock.d(Date.now()).getFullYear() ? undefined : 'numeric' }) + ' ' + v.slice(11); },
   summary(r){
     const out = [];
     if (r.from || r.to) out.push((r.from ? this.label(r.from) : 'start') + ' → ' + (r.to ? this.label(r.to) : 'now'));
@@ -224,8 +224,8 @@ const JMRange = {
   domain(page, id, r){
     if (id === 'hours') return { lo: 0, hi: 1440, step: 15, big: 60 };
     const all = page.all(), time = t => r.basis === 'entry' ? (t.entryTime || t.exitTime) : (t.exitTime || t.entryTime);
-    const first = all.length ? Math.min(...all.map(time)) : Date.now() - 30 * 86400000, lo = new Date(first); lo.setHours(0, 0, 0, 0);
-    const hi = new Date(); hi.setHours(23, 59, 0, 0);
+    const first = all.length ? Math.min(...all.map(time)) : Date.now() - 30 * 86400000, lo = new Date(Clock.dayStart(first));
+    const hi = new Date(Clock.dayStart(Date.now()) + 86340000);
     const span = hi.getTime() - lo.getTime(), DAY = 86400000;
     return span > 21 * DAY ? { lo: lo.getTime(), hi: hi.getTime(), step: DAY, big: 7 * DAY, day: true } : { lo: lo.getTime(), hi: hi.getTime(), step: 3600000, big: DAY };
   },
@@ -233,7 +233,7 @@ const JMRange = {
   points(id, r, D){
     if (id === 'hours') return { a: this.mins(r.hFrom) ?? 0, b: r.hTo ? (this.mins(r.hTo) === 1439 ? 1440 : this.mins(r.hTo)) : 1440 };
     const clamp = v => Math.max(D.lo, Math.min(D.hi, v));
-    return { a: r.from ? clamp(new Date(r.from).getTime()) : D.lo, b: r.to ? clamp(new Date(r.to).getTime()) : D.hi };
+    return { a: r.from ? clamp(Clock.parse(r.from)) : D.lo, b: r.to ? clamp(Clock.parse(r.to)) : D.hi };
   },
   /* the moved point -> a stored range. The other end keeps its exact value, and a
      point at the very end means "no limit" */
@@ -243,22 +243,22 @@ const JMRange = {
       if (P.a === 0 && P.b === 1440){ o.hFrom = ''; o.hTo = ''; return o; }
       if (which === 'a') o.hFrom = hm(P.a); else o.hTo = hm(Math.min(P.b, 1439));
       return o; }
-    if (which === 'a'){ o.from = P.a <= D.lo ? '' : this.stamp(new Date(P.a)); return o; }
+    if (which === 'a'){ o.from = P.a <= D.lo ? '' : this.stamp(Clock.d(P.a)); return o; }
     if (P.b >= D.hi) o.to = '';
-    else { const end = new Date(P.b); if (D.day) end.setHours(23, 59, 0, 0); else end.setMinutes(59, 0, 0); o.to = this.stamp(end); }
+    else { const end = Clock.d(P.b); if (D.day) end.setHours(23, 59, 0, 0); else end.setMinutes(59, 0, 0); o.to = this.stamp(end); }
     return o;
   },
   snap(id, D, v){
     if (id === 'hours') return Math.max(0, Math.min(1440, Math.round(v / D.step) * D.step));
     v = Math.max(D.lo, Math.min(D.hi, v));
     if (v >= D.hi - D.step / 2) return D.hi;
-    const d = new Date(v);
+    const d = Clock.d(v);
     if (D.day){ if (d.getHours() >= 12) d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); }
     else { if (d.getMinutes() >= 30) d.setHours(d.getHours() + 1); d.setMinutes(0, 0, 0); }
-    return Math.max(D.lo, Math.min(D.hi, d.getTime()));
+    return Math.max(D.lo, Math.min(D.hi, Clock.real(d)));
   },
   tip(id, v){ if (id === 'hours') return v >= 1440 ? '24:00' : this.p2(Math.floor(v / 60)) + ':' + this.p2(v % 60);
-    const d = new Date(v); return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + (d.getHours() || d.getMinutes() ? ' ' + this.p2(d.getHours()) + ':' + this.p2(d.getMinutes()) : ''); },
+    const d = Clock.d(v); return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + (d.getHours() || d.getMinutes() ? ' ' + this.p2(d.getHours()) + ':' + this.p2(d.getMinutes()) : ''); },
   /* draw one slider: points, the filled part (two parts when overnight), chart bars */
   paint(sl, id, D, P){
     const pct = v => (v - D.lo) / (D.hi - D.lo) * 100, a = pct(P.a), b = pct(P.b), wrap = id === 'hours' && P.a > P.b;
@@ -272,7 +272,7 @@ const JMRange = {
   chart(page, sl, id, D, r){
     const N = id === 'hours' ? 24 : 48, n = new Array(N).fill(0), span = D.hi - D.lo;
     for (const t of page.all()){ const ms = r.basis === 'entry' ? (t.entryTime || t.exitTime) : (t.exitTime || t.entryTime);
-      const i = id === 'hours' ? new Date(ms).getHours() : Math.min(N - 1, Math.floor((ms - D.lo) / span * N)); if (i >= 0 && i < N) n[i]++; }
+      const i = id === 'hours' ? Clock.d(ms).getHours() : Math.min(N - 1, Math.floor((ms - D.lo) / span * N)); if (i >= 0 && i < N) n[i]++; }
     const top = Math.max(1, ...n);
     sl.querySelector('.jmHist').innerHTML = n.map((v, i) => `<b data-at="${((i + .5) / N * 100).toFixed(2)}" style="height:${v ? Math.max(10, v / top * 100) : 0}%"></b>`).join('');
     const ends = sl.querySelectorAll('.jmEnds span');
@@ -376,7 +376,7 @@ const JMRange = {
       if (e.key === 'ArrowRight' && (s.selectionStart === s.value.length || s.selectionEnd - s.selectionStart === s.value.length)){ e.preventDefault(); move(s, 1); return; }
       if (['/', ':', '.', '-', ' '].includes(e.key)){ e.preventDefault(); if (s.value){ pad(s); move(s, 1); } return; }
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown'){ e.preventDefault(); const part = s.dataset.part, by = e.key === 'ArrowUp' ? 1 : -1;
-        const low = part === 'd' || part === 'm' ? 1 : 0, top = part === 'y' ? 2100 : this.MAX[part], now = new Date();
+        const low = part === 'd' || part === 'm' ? 1 : 0, top = part === 'y' ? 2100 : this.MAX[part], now = Clock.d(Date.now());
         const start = { d: now.getDate(), m: now.getMonth() + 1, y: now.getFullYear(), h: now.getHours(), n: 0 }[part];
         let v = s.value === '' ? start : +s.value + by; if (part !== 'y'){ if (v > top) v = low; if (v < low) v = top; }
         s.value = part === 'y' ? String(v) : this.p2(v); s.select(); } });

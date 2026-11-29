@@ -128,7 +128,7 @@ const BotStudio = window.BotStudio = {
   /* ---------- the drawings ---------- */
   /* when it earns: weekday by hour as a flat grid of squares */
   heat(T, botId){ if (!T.length) return '<div class="suEmpty">No closed trade yet.</div>'; const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], H24 = [...Array(24).keys()], v = DOW.map(() => new Array(24).fill(0)), n = DOW.map(() => new Array(24).fill(0)), hh = c => String(c).padStart(2, '0');
-    for (const t of T){ const d = new Date(t.t0), r = (d.getDay() + 6) % 7, c = d.getHours(); v[r][c] += t.pnl; n[r][c]++; }
+    for (const t of T){ const d = Clock.d(t.t0), r = (d.getDay() + 6) % 7, c = d.getHours(); v[r][c] += t.pnl; n[r][c]++; }
     const max = Math.max(1e-9, ...v.flat().map(Math.abs)), rowT = v.map(r => r.reduce((x, y) => x + y, 0)), colT = H24.map(c => v.reduce((x, r) => x + r[c], 0)), cm = Math.max(1e-9, ...colT.map(Math.abs));
     const cell = (r, c) => { const x = v[r][c], k = n[r][c]; if (!k) return '<i></i>'; return '<button type="button" style="--i:' + (r + c) + ';background:rgba(' + (x >= 0 ? '61,220,151' : '255,107,122') + ',' + (0.22 + 0.78 * Math.abs(x) / max).toFixed(2) + ')" data-u="' + this.esc('drill:' + JSON.stringify({ src: 'paper', bot: botId, dow: String((r + 1) % 7), hour: String(c) })) + '" title="' + DOW[r] + ' ' + hh(c) + ':00 · ' + k + ' trade' + (k === 1 ? '' : 's') + ' · ' + this.sg(x, 0) + '"></button>'; };
     return '<div class="suHeat"><div class="suHeatCols"><span></span>' + colT.map((x, c) => '<u title="' + hh(c) + ':00 · ' + this.sg(x, 0) + '"><s class="' + this.cls(x) + '" style="--h:' + (Math.abs(x) / cm * 100).toFixed(0) + '%"></s></u>').join('') + '<span></span></div>' +

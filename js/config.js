@@ -66,6 +66,20 @@ const Clock = window.Clock = {
   wall(sec){ return sec + this.offsetAt(sec * 1000); },
   /* a date whose local getters read in the chosen clock (for code that builds a time from getHours() and co.) */
   d(x){ const ms = +x, w = new Date(ms + (this.offsetAt(ms) + new Date(ms).getTimezoneOffset() * 60) * 1000); w._clk = true; return w; },
+  /* a date built from calendar fields in the chosen clock (y, m, d … or a 'YYYY-MM-DD' key): printed as it is */
+  f(...a){ const d = new Date(...a); d._clk = true; return d; },
+  /* a date from Clock.d() / Clock.f() back to the real moment it stands for */
+  real(d){ const v = +d; return v - (this.d(v).getTime() - v); },
+  /* 'YYYY-MM-DDTHH:MM' read on the chosen clock → the real ms */
+  parse(s){ s = String(s || ''); const x = Date.parse(/T\d\d:\d\d$/.test(s) ? s + ':00Z' : /T\d\d:\d\d:\d\d$/.test(s) ? s + 'Z' : s); if (!isFinite(x)) return NaN; let r = x - this.offsetAt(x) * 1000; r = x - this.offsetAt(r) * 1000; return r; },
+  /* the hour and the weekday groups of the Classic pages follow the clock too (their files are not changed) */
+  hookGroups(){ try { if (typeof Explorer !== 'undefined' && Explorer.DIMS && !Explorer._clk){ Explorer._clk = true; for (const D of Explorer.DIMS){
+        if (D.id === 'hour') D.of = x => String(Clock.d(x.entryTime).getHours()).padStart(2, '0') + ':00';
+        else if (D.id === 'dow') D.of = x => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][Clock.d(x.entryTime).getDay()]; }
+      if (Explorer.hourStrip){ const o = Explorer.hourStrip; Explorer.hourStrip = function(rows){ return o.call(this, (rows || []).map(x => x && x.entryTime ? Object.assign({}, x, { entryTime: Clock.d(x.entryTime).getTime() }) : x)); }; } }
+    if (typeof TradeAnalysis !== 'undefined' && TradeAnalysis.keyOf && !TradeAnalysis._clk){ TradeAnalysis._clk = true; const o = TradeAnalysis.keyOf;
+      TradeAnalysis.keyOf = function(x, key){ if ((key === 'hour' || key === 'dow') && x && x.t && this.date && this.date(x.t.entryTime)){ const d = Clock.d(x.t.entryTime); return String(key === 'hour' ? d.getHours() : d.getDay()); } return o.call(this, x, key); }; }
+  } catch(e){ console.warn('clock groups', e); } },
   /* the real ms at which the chosen clock's day that holds ms began */
   dayStart(ms){ const w = this.d(ms), sh = w.getTime() - ms; w.setHours(0, 0, 0, 0); return w.getTime() - sh; },
   utc(off){ const s = off < 0 ? '−' : '+', a = Math.abs(off), h = Math.floor(a / 3600), m = Math.round(a % 3600 / 60); return 'UTC' + (a ? s + h + (m ? ':' + String(m).padStart(2, '0') : '') : ''); },
@@ -74,6 +88,7 @@ const Clock = window.Clock = {
   label(id){ const z = id || this.c().zone, f = this.ZONES.find(x => x[0] === z); return f ? f[1] : String(z).split('/').pop().replace(/_/g, ' '); },
   local(){ try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch(e){ return ''; } },
 };
+document.addEventListener('DOMContentLoaded', () => setTimeout(() => Clock.hookGroups(), 0));
 /* every toLocaleString / toLocaleDateString / toLocaleTimeString in ASTRA prints in the chosen clock, unless the
    caller names its own zone, or the date already came from Clock.d() */
 (function(){ const P = Date.prototype; for (const m of ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString']){ const o = P[m]; if (o._clk) continue;
