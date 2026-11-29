@@ -401,7 +401,7 @@ const Draw = {
      volume traded across the span. */
   /* "Mon 29 Sep 2026 14:15" — a chart time in your own clock (the axis is shifted by TZ_OFF) */
   measureWhen(t){
-    const d = new Date((t - (typeof TZ_OFF === 'number' ? TZ_OFF : 0)) * 1000);
+    const d = new Date(realStart(STORE.symbol, t - (typeof TZ_OFF === 'number' ? TZ_OFF : 0), tfSeconds(STORE.tf)) * 1000);
     return d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }) + ' ' +
       d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
   },
@@ -569,7 +569,7 @@ const Draw = {
       ctx.stroke();
       ctx.setLineDash([]);
       /* the moment it marks, so the line still means something a week later */
-      const d = new Date((it.p.time - (typeof TZ_OFF === 'number' ? TZ_OFF : 0)) * 1000);
+      const d = new Date(realStart(STORE.symbol, it.p.time - (typeof TZ_OFF === 'number' ? TZ_OFF : 0), tfSeconds(STORE.tf)) * 1000);
       const label = String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') +
         ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
       ctx.font = '600 10px Rajdhani, sans-serif';

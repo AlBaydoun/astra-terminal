@@ -33,8 +33,25 @@ function candleWhen(epochSec, tfSec){
 }
 
 /* a candle's real start from the second the chart stamps it with: MT5 (broker) candles are stamped in the broker's own
-   clock, two or three hours ahead of UTC, so that is taken off (Autopsy.shift: 0 for every other market) */
-function realStart(sym, stamp){ try { if (typeof Autopsy !== 'undefined' && Autopsy.shift) return stamp - (Autopsy.shift(sym, stamp) || 0); } catch(e){} return stamp; }
+   clock, two or three hours ahead of UTC, so that is taken off (Autopsy.shift: 0 for every other market).
+   Daily and weekly candles are left alone: they are the broker's calendar days, and only their date is shown. */
+function realStart(sym, stamp, tfSec){ if (tfSec >= 86400) return stamp; try { if (typeof Autopsy !== 'undefined' && Autopsy.shift) return stamp - (Autopsy.shift(sym, stamp) || 0); } catch(e){} return stamp; }
+
+/* the time axis and the crosshair's time label in your own clock, for a chart showing symOf() at tfOf().
+   The chart stamps candles with realStart's input + TZ_OFF and prints that as UTC; for MT5 that is the broker's
+   clock, so the label is moved back by the broker's offset. Dates on the axis (day, month, year marks) stay as they were. */
+function axisClock(symOf, tfOf){
+  const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], p2 = n => String(n).padStart(2, '0');
+  const tf = () => { try { return tfSeconds(tfOf()); } catch(e){ return 0; } };
+  const mine = t => { try { return realStart(symOf(), t - TZ_OFF, tf()) + TZ_OFF; } catch(e){ return t; } };
+  const date = d => WD[d.getUTCDay()] + ' ' + p2(d.getUTCDate()) + ' ' + MO[d.getUTCMonth()] + " '" + p2(d.getUTCFullYear() % 100);
+  const hm = (d, sec) => p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + (sec ? ':' + p2(d.getUTCSeconds()) : '');
+  return {
+    localization: { timeFormatter: t => { if (typeof t !== 'number') return t && t.year ? p2(t.day) + ' ' + MO[t.month - 1] + " '" + p2(t.year % 100) : String(t);
+      const s = tf(), d = new Date(mine(t) * 1000); return s >= 86400 ? date(d) : date(d) + '  ' + hm(d, s && s < 60); } },
+    timeScale: { tickMarkFormatter: (t, type) => { if (typeof t !== 'number' || type < 3) return null; const d = new Date(mine(t) * 1000); return hm(d, type === 4); } },
+  };
+}
 
 /* tiny event bus */
 const BUS = {
