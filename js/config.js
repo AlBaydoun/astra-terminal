@@ -79,6 +79,12 @@ const Clock = window.Clock = {
       if (Explorer.hourStrip){ const o = Explorer.hourStrip; Explorer.hourStrip = function(rows){ return o.call(this, (rows || []).map(x => x && x.entryTime ? Object.assign({}, x, { entryTime: Clock.d(x.entryTime).getTime() }) : x)); }; } }
     if (typeof TradeAnalysis !== 'undefined' && TradeAnalysis.keyOf && !TradeAnalysis._clk){ TradeAnalysis._clk = true; const o = TradeAnalysis.keyOf;
       TradeAnalysis.keyOf = function(x, key){ if ((key === 'hour' || key === 'dow') && x && x.t && this.date && this.date(x.t.entryTime)){ const d = Clock.d(x.t.entryTime); return String(key === 'hour' ? d.getHours() : d.getDay()); } return o.call(this, x, key); }; }
+    /* the live desk's trading hours and the day its daily loss limit counts on read the same clock (your choice, 29 Nov 2026);
+       with the clock on your computer they give exactly what they gave before */
+    if (typeof Live !== 'undefined' && Live.hhmm && !Live._clk){ Live._clk = true; const p2 = n => String(n).padStart(2, '0'), key = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+      Live.hhmm = function(){ const d = Clock.d(Date.now()); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+      if (Live.dayKey) Live.dayKey = function(){ return key(Clock.d(Date.now())); };
+      if (Live.dayOfTs) Live.dayOfTs = function(ts){ return key(Clock.d(ts)); }; }
   } catch(e){ console.warn('clock groups', e); } },
   /* the real ms at which the chosen clock's day that holds ms began */
   dayStart(ms){ const w = this.d(ms), sh = w.getTime() - ms; w.setHours(0, 0, 0, 0); return w.getTime() - sh; },
