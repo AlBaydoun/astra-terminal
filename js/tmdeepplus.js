@@ -28,7 +28,7 @@
 'use strict';
 (function(){
 const D = {
-  K: ['bot', 'sym', 'mkt', 'tf', 'sig', 'dir', 'trend', 'reason', 'hold', 'res', 'hand', 'dow', 'hour', 'hrs', 'size', 'day', 'from', 'to', 'q'],
+  K: ['bot', 'sym', 'mkt', 'tf', 'sig', 'dir', 'trend', 'reason', 'hold', 'res', 'hand', 'dow', 'hour', 'hrs', 'size', 'tag', 'day', 'from', 'to', 'q'],
   HOLD: ['< 15 min', '15–60 min', '1–4 h', '4–24 h', '> 1 day'],
   jv: '2d', jm: 'auto', jcur: null, menus: false, play: 0, rulesOpen: false, arr: false, jz: null,
   init(){ if (typeof Info === 'undefined' || Info._dp) return !!(typeof Info !== 'undefined' && Info._dp); Info._dp = true; const I = Info;
@@ -51,7 +51,7 @@ const D = {
       const q = on('q') ? String(f.q).toLowerCase() : '';
       return this.trades.filter(t => { if (t.src !== f.src || t.t1 < since || t.t1 >= until) return false; if (on('bot') && t.bot !== f.bot) return false; if (on('sym') && t.sym !== f.sym) return false; if (on('tf') && t.tf !== f.tf) return false; if (on('dir') && String(t.dir) !== f.dir) return false; if (on('reason') && this.reasonOf(t) !== f.reason) return false;
         if (on('dow') && String(new Date(t.t0).getDay()) !== f.dow) return false; if (on('hour') && String(new Date(t.t0).getHours()) !== f.hour) return false; if (on('day') && this.dayKey(t.t1) !== f.day) return false;
-        if (on('hrs') && !D.hrsIn(new Date(t.t0).getHours(), f.hrs)) return false; if (on('size') && !D.sizeIn(t, f.size)) return false;
+        if (on('hrs') && !D.hrsIn(new Date(t.t0).getHours(), f.hrs)) return false; if (on('tag') && !(typeof TradeTags !== 'undefined' && TradeTags.of(t).includes(f.tag))) return false; if (on('size') && !D.sizeIn(t, f.size)) return false;
         if (on('sig') || on('mkt') || on('trend') || on('hold') || on('res') || on('hand') || q){ const m = this.meta(t); if (on('sig') && m.sig !== f.sig) return false; if (on('mkt') && m.mkt !== f.mkt) return false; if (on('trend') && m.trend !== f.trend) return false; if (on('hold') && m.hold !== f.hold) return false; if (on('res') && m.res !== f.res) return false; if (on('hand') && m.closer !== f.hand) return false;
           if (q && !(String(t.sym).toLowerCase().includes(q) || String(t.botName || t.bot).toLowerCase().includes(q) || m.sig.toLowerCase().includes(q))) return false; }
         if (!sk('rules')) for (const r of D.st().rules) if (r.on !== false && !D.ruleOk(t, r)) return false;
@@ -84,7 +84,7 @@ const D = {
   /* ---------- the sections: which, in what order, how wide, folded or not, and your rules (kept in astra_deep_plus) ---------- */
   LKEY: 'astra_deep_plus',
   SEC: { pic: ['The picture', 'F'], more: ['More numbers', 'F'], curve: ['Running result', 'L'], hist: ['How big the wins and losses were', 'S'], journey: ['The journey', 'F'],
-    bub: ['The signals', 'L'], sigbars: ['What opened the trades', 'S'], cal: ['Day by day', 'M'], clock: ['Time of day', 'M'],
+    bub: ['The signals', 'L'], sigbars: ['What opened the trades', 'S'], tags: ['Your tags', 'F'], cal: ['Day by day', 'M'], clock: ['Time of day', 'M'],
     bot: ['By bot', 'S'], sym: ['By instrument', 'S'], mkt: ['By market', 'S'], tf: ['By timeframe', 'S'], side: ['By side', 'S'], trend: ['With or against the trend', 'S'], vs: ['Paper against real', 'S'],
     res: ['Won or lost', 'S'], closer: ['Who closed it', 'S'], holdb: ['How long it ran', 'S'], reason: ['By how it ended', 'S'], dowb: ['By weekday', 'S'], hourb: ['By hour of entry', 'S'],
     wh: ['When it pays: weekday by hour', 'L'], scat: ['How long it ran, and what it made', 'L'], trades: ['The trades', 'S'] },
@@ -93,7 +93,7 @@ const D = {
   /* the fields a rule can test: [name, number or words, the value of a trade] */
   RF: { pnl: ['Result in money', 'n', t => t.pnl], r: ['Result in R', 'n', t => t.r], min: ['Minutes in the trade', 'n', t => Info.meta(t).ms / 60000], hour: ['Hour it opened (0–23)', 'n', t => new Date(t.t0).getHours()],
     dow: ['Weekday (1 Mon … 7 Sun)', 'n', t => (new Date(t.t0).getDay() + 6) % 7 + 1], sym: ['Instrument', 's', t => Info.sym(t.sym)], bot: ['Bot', 's', t => t.botName || t.bot], sig: ['Signal', 's', t => Info.meta(t).sig],
-    reason: ['How it ended', 's', t => Info.reasonOf(t)], tf: ['Timeframe', 's', t => t.tf], side: ['Side (buy or sell)', 's', t => t.dir > 0 ? 'buy' : 'sell'], trend: ['Trend', 's', t => Info.meta(t).trend], mkt: ['Market', 's', t => Info.meta(t).mkt] },
+    reason: ['How it ended', 's', t => Info.reasonOf(t)], tf: ['Timeframe', 's', t => t.tf], side: ['Side (buy or sell)', 's', t => t.dir > 0 ? 'buy' : 'sell'], trend: ['Trend', 's', t => Info.meta(t).trend], mkt: ['Market', 's', t => Info.meta(t).mkt], tags: ['My tags', 's', t => typeof TradeTags !== 'undefined' ? TradeTags.words(t) : ''] },
   OPS: { n: [['>', 'more than'], ['>=', 'at least'], ['<', 'less than'], ['<=', 'at most'], ['=', 'exactly'], ['!=', 'not']], s: [['has', 'contains'], ['not', 'does not contain'], ['is', 'is'], ['isnt', 'is not']] },
   TOD: [['0-6', 'Night', '00:00 to 06:00'], ['6-12', 'Morning', '06:00 to 12:00'], ['12-18', 'Afternoon', '12:00 to 18:00'], ['18-24', 'Evening', '18:00 to midnight']],
   st(){ if (this._st) return this._st; let o = {}; try { o = JSON.parse(localStorage.getItem(this.LKEY) || '{}') || {}; } catch(e){} const ob = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
@@ -132,14 +132,14 @@ const D = {
 
   /* ---------- the page ---------- */
   paint(I, body, live){ this.I = I; const f = I.f, S = this.st(), W = body.clientWidth || 1200, list = I.rows(), s = I.stat(list), names = new Map(I.trades.map(t => [t.bot, t.botName]));
-    const sig = [I.trades.length, JSON.stringify(f), list.length, D.menus, D.rulesOpen, D.arr, JSON.stringify(S), W >= 1100 ? 2 : W >= 700 ? 1 : 0].join('|');
+    const sig = [I.trades.length, JSON.stringify(f), list.length, D.menus, D.rulesOpen, D.arr, JSON.stringify(S), typeof TradeTags !== 'undefined' ? TradeTags.v || 0 : 0, W >= 1100 ? 2 : W >= 700 ? 1 : 0].join('|');
     if (sig === I._sig && document.getElementById('tmiBoard')) return; I._sig = sig; const E = I.esc.bind(I), money = f.src === 'live' ? 2 : 0;
     const chip = (k, v, label, tip) => '<button type="button" class="tmiChip' + (String(f[k]) === String(v) ? ' on' : '') + '" data-i="f:' + k + '=' + v + '"' + (tip ? ' title="' + E(tip) + '"' : '') + '>' + label + '</button>', act = k => g => 'f:' + k + '=' + g.k;
     const grp = (key, kf) => I.group(I.rows(key), kf), top = (key, kf, n) => [...grp(key, kf).values()].sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, n || 8);
     const fixed = (key, kf, order) => { const m = grp(key, kf); return order.map(k => m.get(k) || { k, n: 0, w: 0, net: 0 }).filter(g => g.n || String(f[key]) === String(g.k)); };
     const M = t => I.meta(t), x = this.more(I, list), today = I.dayKey(Date.now()), yest = I.dayKey(Date.now() - 86400000);
     /* the filters: chips, your own dates, a search, and every slice as a menu */
-    const LAB = { bot: ['Bot', g => names.get(g) || g], sym: ['Instrument', g => I.sym(g)], mkt: ['Market'], tf: ['Timeframe'], sig: ['Signal'], dir: ['Side', g => g === '1' ? 'Buys' : 'Sells'], trend: ['Trend'], reason: ['How it ended'], hold: ['Held for'], res: ['Won or lost'], hand: ['Who closed it'], dow: ['Weekday', g => I.DOW[+g]], hour: ['Hour', g => String(g).padStart(2, '0') + ':00'], hrs: ['Time of day', g => this.hrsLabel(g)], size: ['Size', g => this.sizeLabel(I, g)], day: ['Day'], from: ['From'], to: ['To'], q: ['Search', g => '“' + g + '”'] };
+    const LAB = { bot: ['Bot', g => names.get(g) || g], sym: ['Instrument', g => I.sym(g)], mkt: ['Market'], tf: ['Timeframe'], sig: ['Signal'], dir: ['Side', g => g === '1' ? 'Buys' : 'Sells'], trend: ['Trend'], reason: ['How it ended'], hold: ['Held for'], res: ['Won or lost'], hand: ['Who closed it'], dow: ['Weekday', g => I.DOW[+g]], hour: ['Hour', g => String(g).padStart(2, '0') + ':00'], hrs: ['Time of day', g => this.hrsLabel(g)], size: ['Size', g => this.sizeLabel(I, g)], tag: ['Tag', g => typeof TradeTags !== 'undefined' ? TradeTags.info(g).icon + ' ' + TradeTags.info(g).text : g], day: ['Day'], from: ['From'], to: ['To'], q: ['Search', g => '“' + g + '”'] };
     const KF = { bot: t => t.bot, sym: t => t.sym, mkt: t => M(t).mkt, tf: t => t.tf, sig: t => M(t).sig, dir: t => String(t.dir), trend: t => M(t).trend, reason: t => I.reasonOf(t), hold: t => M(t).hold, res: t => M(t).res, hand: t => M(t).closer, dow: t => String(new Date(t.t0).getDay()), hour: t => String(new Date(t.t0).getHours()), day: t => I.dayKey(t.t1) };
     const menus = D.menus ? Object.keys(KF).map(k => { const g = [...grp(k, KF[k]).values()]; if (k === 'hour') g.sort((a, b) => +a.k - +b.k); else if (k === 'dow') g.sort((a, b) => ((+a.k + 6) % 7) - ((+b.k + 6) % 7)); else if (k === 'day') g.sort((a, b) => a.k < b.k ? 1 : -1); else if (k === 'hold') g.sort((a, b) => D.HOLD.indexOf(a.k) - D.HOLD.indexOf(b.k)); else g.sort((a, b) => b.n - a.n);
       const nm = LAB[k][1] || (v => v); return '<label class="tmiSel"><span>' + LAB[k][0] + '</span><select data-if="' + k + '" aria-label="' + LAB[k][0] + '"><option value="">Any (' + g.reduce((a, q) => a + q.n, 0) + ')</option>' + g.map(q => '<option value="' + E(q.k) + '"' + (String(f[k]) === String(q.k) ? ' selected' : '') + '>' + E(nm(q.k)) + ' · ' + q.n + ' · ' + I.sg(q.net, money) + '</option>').join('') + '</select></label>'; }).join('') : '';
@@ -181,6 +181,7 @@ const D = {
         '<div class="tmiJIn" id="tmiJIn" hidden></div><div class="tmiJBox" id="tmiJBox"><canvas id="tmiJ2" class="tmiCv"></canvas><div class="tmiTip" id="tmiJTip"></div><div class="tmiJPick" id="tmiJPick" hidden></div></div></div>',
       bub: () => '<div class="tmiCard"><h3>The signals<small>across: how often it won · up: what a trade made · size: how many trades · press a bubble</small></h3><div class="tmiBubBox"><canvas id="tmiBub" class="tmiCv"></canvas><div class="tmiTip" id="tmiBTip"></div></div></div>',
       sigbars: () => I.bars('What opened the trades', sigs(), { sel: f.sig, act: act('sig'), note: 'the signal each bot recorded' }),
+      tags: () => this.tagsHtml(I, I.rows('tag'), money),
       cal: () => '<div class="tmiCard tmiCalCard"><h3>Day by day<small>a square a day, Monday at the top · green = a day in profit · press a day</small></h3>' + this.calendar(I, I.rows(['day'])) + '</div>',
       clock: () => '<div class="tmiCard"><h3>Time of day<small>a slice for each hour on your clock, when the trade opened · out = it made money, longer = more · press an hour, or drag round the dial for a stretch of hours</small></h3><div class="tmiBubBox"><canvas id="tmiClock" class="tmiCv"></canvas><div class="tmiTip" id="tmiKTip"></div></div>' +
         '<div class="tmiClockFoot"><span class="tmiSegs" role="group" aria-label="Time of day"><button type="button" class="tmiChip' + (f.hrs ? '' : ' on') + '" data-i="hrsx:1">Any</button>' + this.TOD.map(([v, l, t]) => chip('hrs', v, l, t)).join('') + '</span></div></div>',
@@ -200,7 +201,7 @@ const D = {
       wh: () => '<div class="tmiCard"><h3>When it pays: weekday by hour<small>a bar for each hour · up = net gain, down = net loss · press a bar</small></h3>' + this.weekHours(I, I.rows(['dow', 'hour'])) + '</div>',
       scat: () => '<div class="tmiCard"><h3>How long it ran, and what it made<small>a dot a trade · across: time in the trade · up: ' + (list.some(t => t.r != null) ? 'R' : 'money') + ' · press a dot: it in the Replay</small></h3><div class="tmiBubBox"><canvas id="tmiScat" class="tmiCv"></canvas><div class="tmiTip" id="tmiSTip"></div></div></div>',
       trades: () => '<div class="tmiCard"><h3>The trades<small>newest first · press one: it in the Replay</small></h3><div class="tmiTrades tmiTrades2">' + (list.length ? list.slice().sort((a, b) => b.t1 - a.t1).slice(0, TL('trades') ? 300 : 80).map(t => { const m = M(t);
-          return '<button type="button" class="tmiTr" data-i="trade:' + E(t.id) + '"><b>' + E(I.sym(t.sym)) + '</b><i class="' + (t.dir > 0 ? 'up' : 'dn') + '">' + (t.dir > 0 ? '▲' : '▼') + '</i><span>' + E(names.get(t.bot) || t.bot) + '</span><em class="' + I.cls(t.pnl) + '">' + I.sg(t.pnl, money) + (t.r != null ? '<u>' + I.sg(t.r, 2, 'R') + '</u>' : '') + '</em><small>' + new Date(t.t1).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + '</small><q>' + E(m.sig) + ' · ' + E(t.tf || '') + ' · ' + this.dur(m.ms) + ' · ' + E(I.reasonOf(t)) + '</q></button>'; }).join('') : '<div class="tmiEmpty small">No trade matches these filters.</div>') + '</div></div>' };
+          return '<button type="button" class="tmiTr" data-i="trade:' + E(t.id) + '"><b>' + E(I.sym(t.sym)) + '</b><i class="' + (t.dir > 0 ? 'up' : 'dn') + '">' + (t.dir > 0 ? '▲' : '▼') + '</i><span>' + E(names.get(t.bot) || t.bot) + '</span><em class="' + I.cls(t.pnl) + '">' + I.sg(t.pnl, money) + (t.r != null ? '<u>' + I.sg(t.r, 2, 'R') + '</u>' : '') + '</em><small>' + new Date(t.t1).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + '</small><q>' + (typeof TradeTags !== 'undefined' && TradeTags.icons(t) ? '<s class="tmiTgI">' + TradeTags.icons(t) + '</s> ' : '') + E(m.sig) + ' · ' + E(t.tf || '') + ' · ' + this.dur(m.ms) + ' · ' + E(I.reasonOf(t)) + '</q></button>'; }).join('') : '<div class="tmiEmpty small">No trade matches these filters.</div>') + '</div></div>' };
     const ids = this.order().filter(id => !S.hide[id] && !(id === 'vs' && !live)), shown = [];
     h += '<div class="tmiBoard" id="tmiBoard">' + ids.map(id => { const fold = !!S.fold[id]; let inner = ''; if (!fold){ try { inner = B[id](); } catch(e){ console.warn('deep dive section', id, e); inner = '<div class="tmiCard"><h3>' + E(this.SEC[id][0]) + '</h3><div class="tmiEmpty small">This section could not be drawn.</div></div>'; } if (!inner) return ''; shown.push(id); } return this.secHtml(id, inner, W); }).join('') + '</div>' +
       (ids.length ? '' : '<div class="tmiEmpty">Every section is hidden. ▦ Sections brings them back.</div>');
@@ -215,6 +216,21 @@ const D = {
   /* the pictures again at the new width, in the cards already on the page */
   repaintPics(){ const I = this.I; if (!I) return; const $ = id => document.getElementById(id), list = this.list || I.rows();
     try { if ($('tmiCurve')) this.curve2(I, list); if ($('tmiHist')) this.hist2(I, I.rows('size')); if ($('tmiJ2') && !$('tmiJ2').hidden) this.draw2(); if ($('tmiBub')) this.bubbles(I, [...I.group(I.rows('sig'), t => I.meta(t).sig).values()]); if ($('tmiScat')) this.scatter(I, list); if ($('tmiClock')) this.clock(I, I.rows(['hour', 'hrs'])); } catch(e){ console.warn('deep dive pictures', e); } this.pack(); },
+
+  /* ---------- your tags: what each one's trades did ---------- */
+  tagsHtml(I, list, money){ if (typeof TradeTags === 'undefined') return ''; const TG = TradeTags, f = I.f, E = I.esc.bind(I), by = new Map(); let tagged = 0;
+    for (const t of list){ const ids = TG.of(t); if (ids.length) tagged++; for (const id of ids){ let g = by.get(id); if (!g) by.set(id, g = { k: id, n: 0, w: 0, net: 0 }); g.n++; if (t.pnl > 0) g.w++; g.net += t.pnl; } }
+    const head = '<h3>Your tags<small>tag a trade in its notes (Trade tab, Ended list, Replay) · press a tag: only its trades</small></h3>';
+    if (!by.size) return '<div class="tmiCard tmiTagCard">' + head + '<div class="tmiTagEmpty"><b>🏷</b><p>No tags on these trades yet. Open a trade’s notes and tap what fits: why you took it, the trend, which timeframes agreed, your mood, how sure you were, how you executed it. Then come back: every tag shows here with how its trades did.</p></div></div>';
+    const all = [...by.values()], avg = g => g.net / g.n, two = all.filter(g => g.n >= 2), best = two.slice().sort((a, b) => avg(b) - avg(a))[0], worst = two.slice().sort((a, b) => avg(a) - avg(b))[0];
+    const pick = (a, b) => { const x = by.get(a), y = by.get(b); return x && y ? [x, y] : null; }, vs = [pick('why:feel', 'why:plan'), pick('trend:with', 'trend:against'), pick('plan:kept', 'plan:broke'), pick('align:all', 'align:mixed')].filter(Boolean)[0];
+    const chip = (g, lab) => { const T = TG.info(g.k); return '<button type="button" class="tmiTagHi' + (f.tag === g.k ? ' on' : '') + '" data-i="f:tag=' + E(g.k) + '" style="--c:' + T.col + '"><small>' + lab + '</small><b><i>' + T.icon + '</i>' + E(T.text) + '</b><span><em class="' + I.cls(g.net) + '">' + I.sg(avg(g), money || 2) + '</em> a trade · ' + g.n + ' trades · ' + Math.round(100 * g.w / g.n) + '% won</span></button>'; };
+    let h = '<div class="tmiCard tmiTagCard">' + head + '<div class="tmiTagTop"><div class="tmiTagCount"><b>' + tagged + '</b><span>of ' + list.length + ' trades tagged</span><i style="width:' + (list.length ? Math.round(100 * tagged / list.length) : 0) + '%"></i></div>' + (best ? chip(best, 'BEST TAG') : '') + (worst && worst !== best ? chip(worst, 'WORST TAG') : '') +
+      (vs ? '<div class="tmiTagVs">' + vs.map(g => { const T = TG.info(g.k); return '<button type="button" data-i="f:tag=' + E(g.k) + '" class="' + (f.tag === g.k ? 'on' : '') + '"><i>' + T.icon + '</i><span>' + E(T.text) + '</span><em class="' + I.cls(g.net) + '">' + I.sg(avg(g), money || 2) + '</em><small>' + g.n + ' · ' + Math.round(100 * g.w / g.n) + '% won</small></button>'; }).join('<b>vs</b>') + '</div>' : '') + '</div><div class="tmiTagGrid">';
+    const order = ['why', 'trend', 'align', 'tf', 'mood', 'conf', 'plan', 'exec', 'mkt', 'mine'];
+    for (const gk of order){ const rows = all.filter(g => g.k.split(':')[0] === gk).sort((a, b) => b.n - a.n); if (!rows.length) continue;
+      h += I.bars(E(TG.GNAME[gk] || gk), rows, { sel: f.tag, act: g => 'f:tag=' + g.k, label: g => { const T = TG.info(g.k); return T.icon + ' ' + T.text; }, note: rows.reduce((a, g) => a + g.n, 0) + ' tags' }); }
+    return h + '</div></div>'; },
 
   /* ---------- your rules ---------- */
   rulesHtml(I){ const S = this.st(), E = I.esc.bind(I), V = S.views, vn = Object.keys(V);
