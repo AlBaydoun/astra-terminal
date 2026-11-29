@@ -2547,6 +2547,13 @@ html #tsTradeHost #botBody[data-sidetrade][data-sidelive] .blPart:is([data-blpar
 .saBar button[data-sa="0"]:hover { border-color: rgba(255,107,122,.5); background: rgba(255,107,122,.07); }
 .saBar button:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 1px; }
 
+/* ---------- the Stack: the layer of what was pressed (js/tmstackpick.js) ---------- */
+html[data-face="tm"] .skRow.skPick, html[data-face="tm"] .skGroup > .skHead.skPick { background: color-mix(in srgb, var(--c, #4FD8F7) 20%, transparent); box-shadow: inset 3px 0 0 var(--c, #4FD8F7), 0 0 0 1px color-mix(in srgb, var(--c, #4FD8F7) 55%, transparent); border-radius: 8px; }
+html[data-face="tm"] .skPick.skFlash { animation: skFlash 1.3s cubic-bezier(.2,.9,.25,1); }
+@keyframes skFlash { 0% { box-shadow: inset 3px 0 0 var(--c, #4FD8F7), 0 0 0 2px var(--c, #4FD8F7), 0 0 22px color-mix(in srgb, var(--c, #4FD8F7) 60%, transparent); } 100% { box-shadow: inset 3px 0 0 var(--c, #4FD8F7), 0 0 0 1px color-mix(in srgb, var(--c, #4FD8F7) 55%, transparent); } }
+@media (prefers-reduced-motion: reduce){ html[data-face="tm"] .skPick.skFlash { animation: none; } }
+.tmiChip.cxChip { display: inline-flex; align-items: center; gap: 5px; } .tmiChip.cxChip svg { width: 13px; height: 13px; }
+
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @media (max-height: 940px) { #tmDock button { min-height: 44px; gap: 2px; padding: 4px 2px; } #tmDock button svg { width: 19px; height: 19px; } #tmDock .tmLogo { width: 40px; height: 40px; margin-bottom: 4px; } }
