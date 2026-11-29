@@ -2460,6 +2460,9 @@ html #tsTradeHost #botBody[data-sidetrade][data-sidelive] .blPart:is([data-blpar
 #rpSide > .rpCard.rpFold > :not(small) { display: none !important; } #rpSide > .rpCard.rpFold { padding-bottom: 10px; align-self: start; }
 #auAudit.rpFold > :not(.auAuditHead) { display: none !important; } #auAudit.rpFold .auAuditHead p { display: none; }
 #rpSide > .rpCard > small:focus-visible, #auAudit .auAuditHead h2:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 2px; }
+/* the Signals board's verdict line and bottom note fold too (js/tmsigfold.js) */
+#sgWrap > .sgVerdict, #sgWrap > .sgFoot { cursor: pointer; } #sgWrap > .sgVerdict::before, #sgWrap > .sgFoot::before { content: '▾'; display: inline-block; width: 12px; margin-right: 2px; color: #5D6B88; transition: transform .15s; }
+#sgWrap > .sgVerdict:focus-visible, #sgWrap > .sgFoot:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 2px; border-radius: 6px; }
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @media (max-height: 940px) { #tmDock button { min-height: 44px; gap: 2px; padding: 4px 2px; } #tmDock button svg { width: 19px; height: 19px; } #tmDock .tmLogo { width: 40px; height: 40px; margin-bottom: 4px; } }
