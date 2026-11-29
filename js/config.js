@@ -32,6 +32,10 @@ function candleWhen(epochSec, tfSec){
   return { day, span, utc, full: day + ' · ' + span };
 }
 
+/* a candle's real start from the second the chart stamps it with: MT5 (broker) candles are stamped in the broker's own
+   clock, two or three hours ahead of UTC, so that is taken off (Autopsy.shift: 0 for every other market) */
+function realStart(sym, stamp){ try { if (typeof Autopsy !== 'undefined' && Autopsy.shift) return stamp - (Autopsy.shift(sym, stamp) || 0); } catch(e){} return stamp; }
+
 /* tiny event bus */
 const BUS = {
   m: {},

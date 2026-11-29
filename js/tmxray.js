@@ -94,8 +94,8 @@ const CandleXray = window.CandleXray = {
       '<div class="cxBar" title="From its low to its high: the wicks and the body"><i style="width:' + (lw / rng * 100).toFixed(1) + '%" class="wk"></i><i style="width:' + (body / rng * 100).toFixed(1) + '%" class="bd ' + (up ? 'up' : 'dn') + '"></i><i style="width:' + (uw / rng * 100).toFixed(1) + '%" class="wk"></i></div>' +
       '<p class="cxFacts">range ' + E(this.px(k.h)) + ' – ' + E(this.px(k.l)) + ' (' + pc(rng) + ') · body ' + Math.round(body / rng * 100) + '% · upper wick ' + Math.round(uw / rng * 100) + '% · lower wick ' + Math.round(lw / rng * 100) + '%</p>' +
       '<section><h4>The path inside it</h4><div class="cxCvBox"><canvas id="cxPath"></canvas></div><p class="cxSay" id="cxPathSay">Reading the smaller candles inside it…</p></section>' +
-      '<section><h4>Where it stayed</h4><div class="cxCvBox"><canvas id="cxProf"></canvas></div><p class="cxSay" id="cxProfSay"></p></section>' +
-      '<section><h4>In 3D <small>drag to turn it</small></h4><div class="cxCvBox"><canvas id="cx3d"></canvas></div></section>' +
+      '<section><h4>Where it stayed <small>share of its time at each price</small></h4><div class="cxCvBox"><canvas id="cxProf"></canvas></div><p class="cxSay" id="cxProfSay"></p></section>' +
+      '<section><h4>In 3D <small>wider = more time there · drag to turn and tilt</small></h4><div class="cxCvBox"><canvas id="cx3d"></canvas></div><p class="cxSay" id="cx3dSay"></p></section>' +
       '<p class="cxNote" id="cxNote"></p>';
     this.place(el, e); this.inside(k); },
   place(el, e){ const w = Math.min(400, innerWidth - 16); el.style.width = w + 'px'; const h = Math.min(el.offsetHeight || 640, innerHeight - 16); let x = (e ? e.clientX : innerWidth / 2) + 24, y = (e ? e.clientY : 80) - 120; if (x + w > innerWidth - 8) x = (e ? e.clientX : innerWidth / 2) - w - 24; el.style.left = Math.round(Math.max(8, x)) + 'px'; el.style.top = Math.round(Math.max(8, Math.min(innerHeight - h - 8, y))) + 'px'; },
@@ -124,38 +124,66 @@ const CandleXray = window.CandleXray = {
       if (sub){ let ih = 0, il = 0; sub.forEach((s, i) => { if (s.h > sub[ih].h) ih = i; if (s.l < sub[il].l) il = i; }); const mark = (i, p, lab, cc) => { const x = X(i + 1), y = Y(p); c.fillStyle = cc; c.beginPath(); c.arc(x, y, 3.5, 0, 6.3); c.fill(); c.font = '700 9.5px Inter, sans-serif'; c.textAlign = x > W - 60 ? 'right' : 'left'; c.fillText(lab, x + (x > W - 60 ? -6 : 6), y + (p === k.h ? -4 : 11)); c.textAlign = 'left'; };
         mark(ih, sub[ih].h, 'high ' + hm(sub[ih].t), '#3DDC97'); mark(il, sub[il].l, 'low ' + hm(sub[il].t), '#FF6B7A');
         const s = this.$('cxPathSay'); if (s) s.textContent = 'From ' + sub.length + ' candles of ' + d.stf + ' inside it: the ' + (ih < il ? 'high came first, at ' + hm(sub[ih].t) + ', then the low at ' + hm(sub[il].t) : 'low came first, at ' + hm(sub[il].t) + ', then the high at ' + hm(sub[ih].t)) + '.'; } }
-    /* where it stayed */
+    /* where it stayed: every bar is the share of the candle's time spent at that price */
     const B = 22, pr = sub ? this.profile(k, sub, ss, B) : null, fc = this.$('cxProf');
-    if (fc){ const W = fc.clientWidth || 360, H = 150, dpr = window.devicePixelRatio || 1; fc.width = W * dpr; fc.height = H * dpr; const c = fc.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-      if (!pr){ c.fillStyle = '#5D6B88'; c.font = '11.5px Inter, sans-serif'; c.fillText('Needs the smaller candles inside it.', 8, 22); }
-      else { const mx = Math.max(...pr.bins), bh = (H - 8) / B, L = 70, poc = pr.bins.indexOf(mx); let thin = -1; pr.bins.forEach((v, j) => { if (v > 0 && (thin < 0 || v < pr.bins[thin])) thin = j; });
-        pr.bins.forEach((v, j) => { const y = H - 4 - (j + 1) * bh, w = (W - L - 8) * v / mx, hot = v / mx; c.fillStyle = j === poc ? '#FFD778' : 'rgba(' + Math.round(79 + 176 * hot) + ',' + Math.round(216 - 40 * hot) + ',' + Math.round(247 - 180 * hot) + ',' + (0.35 + 0.6 * hot).toFixed(2) + ')'; if (j === poc){ c.shadowColor = '#FFD778'; c.shadowBlur = 10; } c.beginPath(); c.roundRect(L, y + 1, Math.max(1.5, w), bh - 2, 3); c.fill(); c.shadowBlur = 0; });
-        const Yp = p => H - 4 - (p - pr.lo) / (pr.step * B) * (H - 8); c.font = '9.5px JetBrains Mono, monospace'; c.textBaseline = 'middle'; for (const [p, lab, cc] of [[k.h, 'H', '#9FB0CE'], [k.o, 'O', '#E6EEFF'], [k.c, 'C', col], [k.l, 'L', '#9FB0CE']]){ const y = Math.max(6, Math.min(H - 6, Yp(p))); c.fillStyle = cc; c.fillText(lab + ' ' + this.px(p), 2, y); c.strokeStyle = cc; c.globalAlpha = .5; c.beginPath(); c.moveTo(L - 4, y); c.lineTo(W, y); c.stroke(); c.globalAlpha = 1; }
-        const lab = j => this.px(pr.lo + j * pr.step) + ' – ' + this.px(pr.lo + (j + 1) * pr.step), mins = v => v >= 60 ? Math.round(v / 60) + ' min' : Math.round(v) + ' s', s = this.$('cxProfSay');
-        if (s) s.innerHTML = '<b class="hot">Stayed longest</b> at ' + E(lab(poc)) + ' (about ' + mins(mx) + ')' + (thin >= 0 && thin !== poc ? ' · <b class="cold">passed fastest</b> through ' + E(lab(thin)) + ' (about ' + mins(pr.bins[thin]) + ')' : '') + '.'; } }
-    const n = this.$('cxNote'); if (n) n.textContent = sub ? 'Time at each price is an estimate: each smaller candle’s time is shared evenly over its own range. Times are your computer’s clock.' : 'Times are your computer’s clock.';
+    if (pr){ pr.tot = pr.bins.reduce((a, b) => a + b, 0) || 1; pr.mx = Math.max(...pr.bins) || 1; pr.poc = pr.bins.indexOf(pr.mx); pr.pct = j => pr.bins[j] / pr.tot * 100; pr.pc = v => v <= 0 ? '0%' : v < 1 ? '<1%' : Math.round(v) + '%';
+      pr.lab = j => this.px(pr.lo + j * pr.step) + ' – ' + this.px(pr.lo + (j + 1) * pr.step); pr.dur = v => v >= 60 ? Math.round(v / 60) + ' min' : Math.round(v) + ' s'; }
+    if (fc){ const W = fc.clientWidth || 360, H = 190, dpr = window.devicePixelRatio || 1; fc.width = W * dpr; fc.height = H * dpr; const c = fc.getContext('2d'), bh = (H - 8) / B, L = 70, RW = 40;
+      const paintP = hov => { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.textAlign = 'left';
+        if (!pr){ c.fillStyle = '#5D6B88'; c.font = '11.5px Inter, sans-serif'; c.textBaseline = 'alphabetic'; c.fillText('Needs the smaller candles inside it.', 8, 22); return; }
+        const Yp = p => H - 4 - (p - pr.lo) / (pr.step * B) * (H - 8); c.font = '9.5px JetBrains Mono, monospace'; c.textBaseline = 'middle';
+        for (const [p, lab, cc] of [[k.h, 'H', '#9FB0CE'], [k.o, 'O', '#E6EEFF'], [k.c, 'C', col], [k.l, 'L', '#9FB0CE']]){ const y = Math.max(6, Math.min(H - 6, Yp(p))); c.fillStyle = cc; c.fillText(lab + ' ' + this.px(p), 2, y); c.strokeStyle = cc; c.globalAlpha = .28; c.setLineDash([2, 4]); c.beginPath(); c.moveTo(L - 4, y); c.lineTo(W, y); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
+        pr.bins.forEach((v, j) => { const y = H - 4 - (j + 1) * bh, w = Math.max(1.5, (W - L - RW) * v / pr.mx), hot = v / pr.mx, poc = j === pr.poc;
+          if (j === hov){ c.fillStyle = 'rgba(230,238,255,.08)'; c.fillRect(L - 4, y, W - L + 4, bh); }
+          c.fillStyle = poc ? '#FFD778' : 'rgba(' + Math.round(79 + 176 * hot) + ',' + Math.round(216 - 40 * hot) + ',' + Math.round(247 - 180 * hot) + ',' + (0.35 + 0.6 * hot).toFixed(2) + ')'; if (poc){ c.shadowColor = '#FFD778'; c.shadowBlur = 10; } c.beginPath(); c.roundRect(L, y + 1, w, bh - 2, 3); c.fill(); c.shadowBlur = 0;
+          if (v > 0){ c.font = (poc || j === hov ? '700 ' : '') + '8.5px JetBrains Mono, monospace'; c.fillStyle = poc ? '#FFD778' : j === hov ? '#E6EEFF' : '#8FA3C8'; c.fillText(pr.pc(pr.pct(j)), L + w + 5, y + bh / 2 + 0.5); } });
+        if (hov >= 0){ const t = pr.lab(hov) + '  ·  ' + pr.pc(pr.pct(hov)) + ' of its time  ·  about ' + pr.dur(pr.bins[hov]); c.font = '600 10.5px Inter, sans-serif'; const tw = c.measureText(t).width + 16, x = W - tw - 6, y = hov >= B / 2 ? H - 26 : 6;
+          c.fillStyle = 'rgba(11,19,36,.94)'; c.strokeStyle = 'rgba(126,156,224,.35)'; c.beginPath(); c.roundRect(x, y, tw, 20, 7); c.fill(); c.stroke(); c.fillStyle = '#E6EEFF'; c.fillText(t, x + 8, y + 10.5); } };
+      paintP(-1); let cur = -1;
+      fc.onpointermove = pr ? e => { const r = fc.getBoundingClientRect(), y = (e.clientY - r.top) * (H / (r.height || H)), j = Math.floor((H - 4 - y) / bh), h = j >= 0 && j < B && pr.bins[j] > 0 ? j : -1; if (h !== cur){ cur = h; paintP(h); } } : null;
+      fc.onpointerleave = () => { if (cur !== -1){ cur = -1; paintP(-1); } };
+      const s = this.$('cxProfSay');
+      if (s && pr){ let thin = -1; pr.bins.forEach((v, j) => { if (v > 0 && (thin < 0 || v < pr.bins[thin])) thin = j; }); const lo = Math.min(k.o, k.c), hi = Math.max(k.o, k.c); let body = 0; pr.bins.forEach((v, j) => { const a = pr.lo + j * pr.step, z = a + pr.step, ov = Math.max(0, Math.min(z, hi) - Math.max(a, lo)); body += v * Math.min(1, ov / pr.step); }); const bp = body / pr.tot * 100;
+        s.innerHTML = '<b class="hot">Stayed longest</b> at ' + E(pr.lab(pr.poc)) + ': <b class="hot">' + pr.pc(pr.pct(pr.poc)) + '</b> of its time (about ' + pr.dur(pr.mx) + ')' + (thin >= 0 && thin !== pr.poc ? ' · <b class="cold">passed fastest</b> through ' + E(pr.lab(thin)) + ': ' + pr.pc(pr.pct(thin)) + ' (about ' + pr.dur(pr.bins[thin]) + ')' : '') + '.<br>Between its open and its close: <b>' + pr.pc(bp) + '</b> of its time · in the wicks: <b>' + pr.pc(100 - bp) + '</b>. Point at a bar for its numbers.'; } }
+    const n = this.$('cxNote'); if (n) n.textContent = sub ? 'Time at each price is an estimate: each smaller candle’s time is shared evenly over its own range, so the percentages are close, not exact. Times are your computer’s clock.' : 'Times are your computer’s clock.';
+    const s3 = this.$('cx3dSay'); if (s3) s3.innerHTML = pr ? 'The candle, carved by its own time: each layer is a price, and the wider it is, the longer the price stayed there. <b class="hot">Gold</b> is the longest stay, the candle’s own colour is between open and close, grey is the wicks. Point at a layer for its numbers.' : 'Its plain shape. The smaller candles inside it are needed to carve it by time.';
     this.spin(k, pr, B); },
-  /* ---------- 3D: the candle as a tower, ringed by its time ---------- */
-  spin(k, pr, B){ const cv = this.$('cx3d'); if (!cv) return; cancelAnimationFrame(this._raf); const W = cv.clientWidth || 360, H = 220, dpr = window.devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    let th = 0.6, drag = null, last = performance.now(); const up = k.c >= k.o, col = up ? [61, 220, 151] : [255, 107, 122], rng = (k.h - k.l) || 1e-12, Yw = p => ((p - k.l) / rng - 0.5) * 150, cx = W / 2, cy = H / 2 + 6, f = 420;
-    const P3 = (x, y, z) => { const xr = x * Math.cos(th) + z * Math.sin(th), zr = -x * Math.sin(th) + z * Math.cos(th), s = f / (f + zr); return [cx + xr * s, cy - y * s, zr]; };
-    const mx = pr ? Math.max(...pr.bins) : 0, poc = pr ? pr.bins.indexOf(mx) : -1;
-    const box = (hw, y0, y1, rgb, a) => { const v = [[-hw, -hw], [hw, -hw], [hw, hw], [-hw, hw]], faces = [];
-      for (let i = 0; i < 4; i++){ const [ax, az] = v[i], [bx, bz] = v[(i + 1) % 4], p = [P3(ax, y0, az), P3(bx, y0, bz), P3(bx, y1, bz), P3(ax, y1, az)], z = (p[0][2] + p[1][2] + p[2][2] + p[3][2]) / 4, nx = (az + bz) / 2, nz = -(ax + bx) / 2, lit = Math.max(0.25, Math.min(1, 0.6 + 0.4 * ((nx * Math.cos(th) + nz * Math.sin(th)) / hw))); faces.push({ p, z, lit }); }
-      faces.push({ p: [P3(-hw, y1, -hw), P3(hw, y1, -hw), P3(hw, y1, hw), P3(-hw, y1, hw)], z: -1e9, lit: 1.1 }); faces.sort((A, Bf) => Bf.z - A.z);
-      for (const F of faces){ c.fillStyle = 'rgba(' + rgb.map(x => Math.min(255, Math.round(x * F.lit))).join(',') + ',' + a + ')'; c.strokeStyle = 'rgba(255,255,255,.12)'; c.beginPath(); F.p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill(); c.stroke(); } };
-    const ring = (y, R, w, rgb, half) => { const pts = []; for (let a = 0; a <= 48; a++){ const ang = a / 48 * Math.PI * 2; pts.push(P3(R * Math.cos(ang), y, R * Math.sin(ang))); }
-      c.lineWidth = w; c.strokeStyle = 'rgba(' + rgb.join(',') + ',' + (half === 'back' ? 0.35 : 0.95) + ')'; c.beginPath(); let on = false; for (const [x, yy, z] of pts){ const front = z < 0; if ((half === 'front') === front){ on ? c.lineTo(x, yy) : c.moveTo(x, yy); on = true; } else on = false; } c.stroke(); };
-    const frame = now => { const dt = Math.min(50, now - last); last = now; if (!drag) th += dt * 0.0006; c.clearRect(0, 0, W, H);
-      const g = c.createRadialGradient(cx, cy + 70, 10, cx, cy + 70, 150); g.addColorStop(0, 'rgba(79,216,247,.12)'); g.addColorStop(1, 'rgba(79,216,247,0)'); c.fillStyle = g; c.beginPath(); c.ellipse(cx, cy + 82, 120, 22, 0, 0, 6.3); c.fill();
-      const R = pr ? pr.bins.map((v, j) => ({ y: Yw(k.l + (j + 0.5) * pr.step), v })) : [];
-      for (const r of R) if (r.v > 0) ring(r.y, 22 + 30 * r.v / mx, 1 + 5 * r.v / mx, r.v === mx ? [255, 215, 120] : [79, 216, 247], 'back');
-      box(4, Yw(k.l), Yw(k.h), [180, 190, 210], 0.9); box(16, Yw(Math.min(k.o, k.c)), Math.max(Yw(Math.min(k.o, k.c)) + 1.5, Yw(Math.max(k.o, k.c))), col, 0.92);
-      for (const r of R) if (r.v > 0) ring(r.y, 22 + 30 * r.v / mx, 1 + 5 * r.v / mx, r.v === mx ? [255, 215, 120] : [79, 216, 247], 'front');
-      c.font = '700 10px Inter, sans-serif'; c.fillStyle = '#9FB0CE'; c.textAlign = 'left'; const lab = (p, t, cc) => { const [x, y] = P3(36, Yw(p), 0); c.fillStyle = cc; c.fillText(t, Math.min(W - 70, cx + 70), y + 3); };
-      lab(k.h, 'high', '#9FB0CE'); lab(k.l, 'low', '#9FB0CE'); if (pr && poc >= 0){ const [, y] = P3(0, Yw(k.l + (poc + 0.5) * pr.step), 0); c.fillStyle = '#FFD778'; c.fillText('stayed longest', 8, y + 3); }
+  /* ---------- 3D: the candle carved by its own time. Each layer is a price level and its width is the share of
+     the candle's time spent there. Drag sideways to turn it, up or down to tilt it; point at a layer to read it. ---------- */
+  spin(k, pr, B){ const cv = this.$('cx3d'); if (!cv) return; cancelAnimationFrame(this._raf); const W = cv.clientWidth || 360, H = 236, dpr = window.devicePixelRatio || 1; cv.style.height = H + 'px'; cv.width = W * dpr; cv.height = H * dpr; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    let th = 0.72, ph = 0.24, drag = null, last = performance.now(), hov = -1, ct = 1, st = 0, cp = 1, sp = 0; const t0 = last, still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const up = k.c >= k.o, COL = up ? [61, 220, 151] : [255, 107, 122], GOLD = [255, 215, 120], STEEL = [122, 142, 182], rng = (k.h - k.l) || 1e-12, TALL = 150, Yw = p => ((p - k.l) / rng - 0.5) * TALL, cx = W / 2, cy = H / 2 + 8, f = 560;
+    const P3 = (x, y, z) => { const xr = x * ct + z * st, zr = -x * st + z * ct, y2 = y * cp + zr * sp, z2 = -y * sp + zr * cp, s = f / (f + z2); return [cx + xr * s, cy - y2 * s]; };
+    const tone = (rgb, m, a) => 'rgba(' + rgb.map(x => Math.max(0, Math.min(255, Math.round(x * m)))).join(',') + ',' + a + ')';
+    const poly = (pts, fill, stroke) => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fillStyle = fill; c.fill(); if (stroke){ c.strokeStyle = stroke; c.lineWidth = 1; c.stroke(); } };
+    /* one layer: the sides that face the eye, lit from the upper left, then its top */
+    const slab = (hw, y0, y1, rgb, m, a, glow) => { const v = [[-hw, -hw], [hw, -hw], [hw, hw], [-hw, hw]]; if (glow){ c.shadowColor = tone(rgb, 1, 0.85); c.shadowBlur = 16; }
+      for (let i = 0; i < 4; i++){ const A = v[i], Z = v[(i + 1) % 4], nx = (A[0] + Z[0]) / 2 / hw, nz = (A[1] + Z[1]) / 2 / hw, nxr = nx * ct + nz * st, nzr = -nx * st + nz * ct; if (nzr >= 0) continue;
+        poly([P3(A[0], y0, A[1]), P3(Z[0], y0, Z[1]), P3(Z[0], y1, Z[1]), P3(A[0], y1, A[1])], tone(rgb, m * (0.44 + 0.52 * Math.max(0, -0.5 * nxr - 0.75 * nzr)), a), 'rgba(255,255,255,.07)'); }
+      c.shadowBlur = 0; poly(v.map(p => P3(p[0], y1, p[1])), tone(rgb, m * 1.16, a), 'rgba(255,255,255,.22)'); };
+    const L = []; if (pr){ const lo = Math.min(k.o, k.c), hi = Math.max(k.o, k.c); let any = false;
+      pr.bins.forEach((v, j) => { const mid = pr.lo + (j + 0.5) * pr.step, body = mid >= lo && mid <= hi; any = any || body; L.push({ j, v, y0: Yw(pr.lo + j * pr.step), y1: Yw(pr.lo + (j + 1) * pr.step), hw: v > 0 ? 6 + 30 * v / pr.mx : 3, body }); });
+      if (!any) L[Math.max(0, Math.min(B - 1, Math.floor((k.c - pr.lo) / pr.step)))].body = true; }
+    const ease = x => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3), yOf = p => P3(0, Yw(p), 0)[1];
+    const frame = now => { const dt = Math.min(50, now - last); last = now; if (!drag && hov < 0 && !still) th += dt * 0.00045; ct = Math.cos(th); st = Math.sin(th); cp = Math.cos(ph); sp = Math.sin(ph); c.clearRect(0, 0, W, H);
+      /* the floor: a soft light and a faint plate that turns with the candle */
+      const fy = -TALL / 2 - 8, G = P3(0, fy, 0), gl = c.createRadialGradient(G[0], G[1], 4, G[0], G[1], 120); gl.addColorStop(0, 'rgba(79,216,247,.16)'); gl.addColorStop(1, 'rgba(79,216,247,0)'); c.fillStyle = gl; c.beginPath(); c.ellipse(G[0], G[1], 120, 120 * sp + 8, 0, 0, 6.3); c.fill();
+      c.strokeStyle = 'rgba(79,216,247,.12)'; c.lineWidth = 1; c.beginPath(); for (let i = -3; i <= 3; i++){ const a = P3(i * 22, fy, -66), b = P3(i * 22, fy, 66), d = P3(-66, fy, i * 22), e = P3(66, fy, i * 22); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.moveTo(d[0], d[1]); c.lineTo(e[0], e[1]); } c.stroke();
+      if (L.length) for (const s of L){ const g = still ? 1 : ease((now - t0 - s.j * 22) / 520), poc = s.j === pr.poc; slab(3 + (s.hw - 3) * g, s.y0, s.y1, poc ? GOLD : s.body ? COL : STEEL, s.j === hov ? 1.22 : poc ? 1 : 0.7 + 0.3 * (s.v / pr.mx), s.v > 0 ? 0.97 : 0.7, poc && g > 0.9); }
+      else { const b0 = Yw(Math.min(k.o, k.c)), b1 = Math.max(b0 + 1.5, Yw(Math.max(k.o, k.c))); slab(3.5, Yw(k.l), b0, STEEL, 1, 0.92); slab(15, b0, b1, COL, 1, 0.95); slab(3.5, b1, Yw(k.h), STEEL, 1, 0.92); }
+      /* the four prices, on the right, each led to its height */
+      c.font = '700 10px Inter, sans-serif'; c.textBaseline = 'middle'; c.textAlign = 'left'; c.lineWidth = 1;
+      const R = [[k.h, 'high', '#9FB0CE'], [k.l, 'low', '#9FB0CE'], [k.o, 'open', '#E6EEFF'], [k.c, 'close', tone(COL, 1, 1)]].map(a => ({ y0: yOf(a[0]), y: yOf(a[0]), t: a[1], cc: a[2] })).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < R.length; i++) if (R[i].y - R[i - 1].y < 12) R[i].y = R[i - 1].y + 12; const rx = Math.min(W - 36, cx + 88);
+      for (const r of R){ c.strokeStyle = 'rgba(159,176,206,.3)'; c.beginPath(); c.moveTo(rx - 22, r.y0); c.lineTo(rx - 5, r.y); c.stroke(); c.fillStyle = r.cc; c.fillText(r.t, rx, r.y); }
+      if (pr){ const y = yOf(pr.lo + (pr.poc + 0.5) * pr.step); c.fillStyle = '#FFD778'; c.fillText('longest stay', 8, y - 6); c.font = '700 12px JetBrains Mono, monospace'; c.fillText(pr.pc(pr.pct(pr.poc)), 8, y + 8); if (cx - 58 > 86){ c.strokeStyle = 'rgba(255,215,120,.4)'; c.beginPath(); c.moveTo(82, y); c.lineTo(cx - 58, y); c.stroke(); } }
+      if (hov >= 0 && pr){ const t = pr.lab(hov) + '  ·  ' + pr.pc(pr.pct(hov)) + ' of its time  ·  about ' + pr.dur(pr.bins[hov]); c.font = '600 10.5px Inter, sans-serif'; const tw = c.measureText(t).width + 16, x = Math.max(4, (W - tw) / 2);
+        c.fillStyle = 'rgba(11,19,36,.94)'; c.strokeStyle = 'rgba(126,156,224,.35)'; c.beginPath(); c.roundRect(x, 6, tw, 20, 7); c.fill(); c.stroke(); c.fillStyle = '#E6EEFF'; c.fillText(t, x + 8, 16.5); }
       if (this.cardEl && !this.cardEl.hidden && cv.isConnected) this._raf = requestAnimationFrame(frame); };
-    cv.onpointerdown = e => { drag = { x: e.clientX, th }; try { cv.setPointerCapture(e.pointerId); } catch(x){} }; cv.onpointermove = e => { if (drag) th = drag.th + (e.clientX - drag.x) * 0.012; }; cv.onpointerup = () => { drag = null; };
+    const pick = (mx, my) => { let best = -1, bd = 6; for (const s of L){ if (!(s.v > 0)) continue; const d = Math.abs(my - yOf(pr.lo + (s.j + 0.5) * pr.step)); if (d < bd && Math.abs(mx - cx) < s.hw * 1.5 + 16){ bd = d; best = s.j; } } return best; };
+    cv.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, th, ph }; hov = -1; try { cv.setPointerCapture(e.pointerId); } catch(x){} };
+    cv.onpointermove = e => { if (drag){ th = drag.th + (e.clientX - drag.x) * 0.012; ph = Math.max(0.06, Math.min(1.05, drag.ph + (e.clientY - drag.y) * 0.008)); return; } const r = cv.getBoundingClientRect(); hov = pr ? pick(e.clientX - r.left, e.clientY - r.top) : -1; };
+    cv.onpointerup = cv.onpointercancel = () => { drag = null; }; cv.onpointerleave = () => { if (!drag) hov = -1; };
     this._raf = requestAnimationFrame(frame); },
 };
 (function start(n){ if (CandleXray.init() || n > 80) return; setTimeout(() => start(n + 1), 300); })(0);
