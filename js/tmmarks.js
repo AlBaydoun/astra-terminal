@@ -23,7 +23,7 @@ const Marks = {
   base(s){ return String(s).replace(/\.(s|m|std)$/i, ''); },
   TF: { '1m': 60, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '4h': 14400, '1d': 86400, '1w': 604800 },
   /* a bar time in the broker's clock → a readable local date */
-  when(m, raw){ let sh = 0; try { if (typeof Autopsy !== 'undefined') sh = Autopsy.shift(m.sym, raw); } catch(e){} const d = new Date((raw - sh) * 1000); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' }) + ' ' + d.toTimeString().slice(0, 5); },
+  when(m, raw){ let sh = 0; try { if (typeof Autopsy !== 'undefined') sh = Autopsy.shift(m.sym, raw); } catch(e){} const d = Clock.d((raw - sh) * 1000); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' }) + ' ' + d.toTimeString().slice(0, 5); },
   spec(sym){ try { return typeof Feed !== 'undefined' && Feed.specFor ? Feed.specFor(sym) : null; } catch(e){ return null; } },
   cur(){ try { return (Feed.account && Feed.account.currency) || 'USD'; } catch(e){ return 'USD'; } },
 

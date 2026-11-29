@@ -43,7 +43,7 @@ const TimeHeat = {
     box.innerHTML = `<label>Your window <select data-thfrom="1">${hrs(c.from, 0, 23)}</select> → <select data-thto="1">${hrs(c.to, 1, 24)}</select></label>
       <label>Days in the map <select data-thdays="1">${[5, 7, 10, 14].map(n => `<option${n === c.days ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
       <label>Colour by <select data-thmode="1"><option value="move"${c.mode === 'move' ? ' selected' : ''}>how far it moved up / down</option><option value="range"${c.mode === 'range' ? ' selected' : ''}>how busy the hour was (its range)</option></select></label>
-      <small>Times are your clock (${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}). Colours are measured against this market's own usual hour, so a quiet stock and a wild coin are both readable.</small>`;
+      <small>Times are your clock (${esc((typeof Clock !== 'undefined' && Clock.c().zone !== 'local' ? Clock.label() : Intl.DateTimeFormat().resolvedOptions().timeZone))}). Colours are measured against this market's own usual hour, so a quiet stock and a wild coin are both readable.</small>`;
   },
 
   /* ---------- data ---------- */
@@ -60,7 +60,7 @@ const TimeHeat = {
     const raw = await API.klines(sym, '1h', 600);
     const pad = n => String(n).padStart(2, '0');
     const bars = (raw || []).filter(k => k && k.open > 0 && k.close > 0).map(k => {
-      const ms = this.utcOf(sym, k.rawTime || k.time) * 1000, d = new Date(ms);
+      const ms = this.utcOf(sym, k.rawTime || k.time) * 1000, d = typeof Clock !== 'undefined' ? Clock.d(ms) : new Date(ms);
       return { ms, time: k.time, day: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()), h: d.getHours(),
         o: k.open, hi: k.high, lo: k.low, c: k.close, v: k.volume || 0 };
     });
@@ -77,7 +77,7 @@ const TimeHeat = {
   },
 
   /* ---------- the measures ---------- */
-  dayKey(offset){ const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + offset); const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); },
+  dayKey(offset){ const d = typeof Clock !== 'undefined' ? Clock.d(Date.now()) : new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + offset); const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); },
   slice(day, from, to){ return this.bars.filter(b => b.day === day && b.h >= from && b.h < to); },
   stat(L){
     if (!L.length) return null;
@@ -162,7 +162,7 @@ const TimeHeat = {
     if (!cached) return;
     this.bars = cached.bars;
     if (!this.bars.length){ this.el.innerHTML = '<div class="empty">No hourly candles for this market.</div>'; return; }
-    const C = this.cfg(), ref = this.refs(), mode = C.mode, nowH = new Date().getHours();
+    const C = this.cfg(), ref = this.refs(), mode = C.mode, nowH = (typeof Clock !== 'undefined' ? Clock.d(Date.now()) : new Date()).getHours();
     const T = this.dayKey(0), Y = this.dayKey(-1), Y2 = this.dayKey(-2), W = `${String(C.from).padStart(2, '0')}:00–${String(C.to).padStart(2, '0')}:00`;
     const cards = [];
     const add = (key, title, sub, day, from, to, note) => { const s = this.stat(this.slice(day, from, to)); cards.push(this.card(key, title, sub, s, s ? this.usual(day, from, to, Math.ceil(s.n / 2)) : null, from, to, ref, mode, note)); };
@@ -210,7 +210,7 @@ const TimeHeat = {
         <p class="dim2">Few days each — read it as "where the action usually is", not as a rule.</p></div>`;
     }
 
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const tz = (typeof Clock !== 'undefined' && Clock.c().zone !== 'local' ? Clock.label() : Intl.DateTimeFormat().resolvedOptions().timeZone);
     this.el.innerHTML = `<div class="thTop"><b>${typeof WorkspaceUI !== 'undefined' ? WorkspaceUI.pair(sym) : esc(baseAsset(sym))}</b><small>hourly · your clock (${esc(tz)}) · updated ${new Date(cached.at).toLocaleTimeString()}</small></div>
       ${this.grid(ref, mode, C.days)}
       <div class="thLegend">${mode === 'range' ? '<span>calm</span><i class="thGradR"></i><span>busy</span>' : '<span>down</span><i class="thGradM"></i><span>up</span>'}<small>vs. this market's usual hour · framed = your window · click an hour → chart</small></div>

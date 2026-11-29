@@ -569,7 +569,7 @@ const Draw = {
       ctx.stroke();
       ctx.setLineDash([]);
       /* the moment it marks, so the line still means something a week later */
-      const d = new Date(realStart(STORE.symbol, it.p.time - (typeof TZ_OFF === 'number' ? TZ_OFF : 0), tfSeconds(STORE.tf)) * 1000);
+      const d = Clock.d(realStart(STORE.symbol, it.p.time - (typeof TZ_OFF === 'number' ? TZ_OFF : 0), tfSeconds(STORE.tf)) * 1000);
       const label = String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') +
         ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
       ctx.font = '600 10px Rajdhani, sans-serif';

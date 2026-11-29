@@ -70,7 +70,7 @@ const BotDash = {
   /* ---------- formatting ---------- */
   clock(ts){
     if (!ts) return '—';
-    const d = new Date(ts);
+    const d = typeof Clock !== 'undefined' ? Clock.d(ts) : new Date(ts);
     return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + ' ' +
       String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' +
       String(d.getSeconds()).padStart(2, '0');

@@ -37,21 +37,74 @@ function candleWhen(epochSec, tfSec){
    Daily and weekly candles are left alone: they are the broker's calendar days, and only their date is shown. */
 function realStart(sym, stamp, tfSec){ if (tfSec >= 86400) return stamp; try { if (typeof Autopsy !== 'undefined' && Autopsy.shift) return stamp - (Autopsy.shift(sym, stamp) || 0); } catch(e){} return stamp; }
 
-/* a candle's start, as stamped (the broker's clock for MT5, real UTC otherwise), moved to your wall clock and kept as
+/* ---------- one clock for every page (Settings → Time & clock) ----------
+   zone: 'local' (this computer), 'broker' (the MetaTrader server: Eastern European time with EU summer time,
+   like JustMarkets), 'UTC' or any time-zone name the browser knows ('America/New_York' …).
+   Every time ASTRA prints follows it: the toLocale…String() of every date picks the zone up by itself, and
+   the places that build a time from its parts read them through Clock.d(), which hands back a date whose
+   ordinary getHours() / getDate() / toTimeString() already read in the chosen clock. */
+const Clock = window.Clock = {
+  KEY: 'astra_clock',
+  ZONES: [['local', 'Your computer'], ['broker', 'Broker server'], ['UTC', 'UTC'], ['Europe/London', 'London'], ['Europe/Berlin', 'Frankfurt'], ['America/New_York', 'New York'], ['America/Chicago', 'Chicago'], ['Asia/Tokyo', 'Tokyo'], ['Asia/Hong_Kong', 'Hong Kong'], ['Asia/Dubai', 'Dubai'], ['Australia/Sydney', 'Sydney']],
+  cfg(){ let c = {}; try { c = JSON.parse(localStorage.getItem(this.KEY) || '{}') || {}; } catch(e){} const z = typeof c.zone === 'string' && c.zone ? c.zone : 'local'; return { zone: z === 'local' || z === 'broker' || this.valid(z) ? z : 'local' }; },
+  c(){ return this._c || (this._c = this.cfg()); },
+  set(p){ const c = Object.assign({}, this.cfg(), p); try { localStorage.setItem(this.KEY, JSON.stringify(c)); } catch(e){} this._c = null; this._o = {};
+    try { document.dispatchEvent(new CustomEvent('clockchange', { detail: c })); } catch(e){} },
+  valid(z){ if (!z) return false; this._v = this._v || {}; if (z in this._v) return this._v[z]; let ok = false; try { new Intl.DateTimeFormat('en-US', { timeZone: z }); ok = true; } catch(e){} return (this._v[z] = ok); },
+  /* the zone name to format with (undefined = this computer) */
+  tzOf(id){ return id === 'local' ? undefined : id === 'broker' ? this.brokerTz() : this.valid(id) ? id : undefined; },
+  tz(){ return this.tzOf(this.c().zone); },
+  brokerTz(){ let off = null; try { off = typeof Feed !== 'undefined' && Feed.bridgeClock ? Feed.bridgeClock.offset : null; } catch(e){}
+    if (off == null || off === 7200 || off === 10800) return 'Europe/Athens'; const h = off / 3600; return Number.isInteger(h) && Math.abs(h) <= 14 ? (h ? 'Etc/GMT' + (h > 0 ? '-' : '+') + Math.abs(h) : 'UTC') : 'UTC'; },
+  /* seconds east of UTC in zone tz (undefined = this computer) at the real moment ms */
+  offsetIn(tz, ms){ if (!tz) return -new Date(ms).getTimezoneOffset() * 60; const o = this._o || (this._o = {}), k = tz + '|' + Math.floor(ms / 9e5); if (k in o) return o[k];
+    const F = this._f || (this._f = {}), f = F[tz] || (F[tz] = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }));
+    const p = {}; for (const x of f.formatToParts(new Date(ms))) p[x.type] = +x.value; const off = Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) - Math.floor(ms / 1000) * 1000) / 60000) * 60;
+    if (Object.keys(o).length > 5000) this._o = {}; return (this._o[k] = off); },
+  offsetAt(ms){ return this.offsetIn(this.tz(), ms); },
+  /* a real UTC second → the same moment on the chosen clock, as a second that reads right in UTC */
+  wall(sec){ return sec + this.offsetAt(sec * 1000); },
+  /* a date whose local getters read in the chosen clock (for code that builds a time from getHours() and co.) */
+  d(x){ const ms = +x, w = new Date(ms + (this.offsetAt(ms) + new Date(ms).getTimezoneOffset() * 60) * 1000); w._clk = true; return w; },
+  /* the real ms at which the chosen clock's day that holds ms began */
+  dayStart(ms){ const w = this.d(ms), sh = w.getTime() - ms; w.setHours(0, 0, 0, 0); return w.getTime() - sh; },
+  utc(off){ const s = off < 0 ? '−' : '+', a = Math.abs(off), h = Math.floor(a / 3600), m = Math.round(a % 3600 / 60); return 'UTC' + (a ? s + h + (m ? ':' + String(m).padStart(2, '0') : '') : ''); },
+  /* "your computer’s clock", "the broker’s clock", "UTC", "New York time" */
+  name(id){ const z = id || this.c().zone; return z === 'local' ? 'your computer’s clock' : z === 'broker' ? 'the broker’s clock' : z === 'UTC' ? 'UTC' : String(z).split('/').pop().replace(/_/g, ' ') + ' time'; },
+  label(id){ const z = id || this.c().zone, f = this.ZONES.find(x => x[0] === z); return f ? f[1] : String(z).split('/').pop().replace(/_/g, ' '); },
+  local(){ try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch(e){ return ''; } },
+};
+/* every toLocaleString / toLocaleDateString / toLocaleTimeString in ASTRA prints in the chosen clock, unless the
+   caller names its own zone, or the date already came from Clock.d() */
+(function(){ const P = Date.prototype; for (const m of ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString']){ const o = P[m]; if (o._clk) continue;
+  const w = function(loc, opt){ if (this._clk || (opt && opt.timeZone)) return o.call(this, loc, opt); let tz; try { tz = Clock.tz(); } catch(e){} return tz ? o.call(this, loc, Object.assign({}, opt || {}, { timeZone: tz })) : o.call(this, loc, opt); };
+  w._clk = true; P[m] = w; } })();
+/* when the clock changes, the charts print their axis again; every other page reads it the next time it draws */
+document.addEventListener('clockchange', () => { try {
+  if (typeof Chart !== 'undefined' && Chart.allCharts) for (const [, ch] of Chart.allCharts()) if (ch) try { ch.applyOptions(axisClock(() => STORE.symbol, () => STORE.tf)); } catch(e){}
+  if (typeof Multi !== 'undefined' && Multi.cells) Multi.cells.forEach(cell => { try { cell.chart.applyOptions(axisClock(() => cell.sym, () => cell.tf)); } catch(e){} });
+  if (typeof TradeReview !== 'undefined') for (const ch of [TradeReview.chart, TradeReview.rsiChart]) if (ch) try { ch.applyOptions(localClock(() => TradeReview.seconds())); } catch(e){}
+  if (typeof Chart !== 'undefined' && Chart.updateLegend) try { Chart.updateLegend(); } catch(e){}
+  if (typeof Draw !== 'undefined' && Draw.redraw) try { Draw.redraw(); } catch(e){}
+  if (typeof SidePanels !== 'undefined' && SidePanels.clockTab) try { SidePanels.clockTab(true); } catch(e){}
+  if (typeof TimeHeat !== 'undefined') try { TimeHeat.cache = {}; } catch(e){}
+} catch(e){ console.warn('clock', e); } });
+
+/* a candle's start, as stamped (the broker's clock for MT5, real UTC otherwise), moved to the chosen clock and kept as
    seconds that read correctly in UTC: for pictures that print times in UTC, like the 3D scene. Daily and weekly
    candles are the broker's calendar days and stay as they are. */
-function wallSec(sec, sym, tfSec){ if (!Number.isFinite(sec) || tfSec >= 86400) return sec; const r = sym ? realStart(sym, sec, tfSec) : sec; return r - new Date(r * 1000).getTimezoneOffset() * 60; }
+function wallSec(sec, sym, tfSec){ if (!Number.isFinite(sec) || tfSec >= 86400) return sec; const r = sym ? realStart(sym, sec, tfSec) : sec; return Clock.wall(r); }
 
 /* the time axis and the crosshair's time label in your own clock, for a chart showing symOf() at tfOf().
    The chart stamps candles with realStart's input + TZ_OFF and prints that as UTC; for MT5 that is the broker's
    clock, so the label is moved back by the broker's offset. Dates on the axis (day, month, year marks) stay as they were. */
 function axisClock(symOf, tfOf){
-  return clockFormat((t, s) => { try { return realStart(symOf(), t - TZ_OFF, s) + TZ_OFF; } catch(e){ return t; } }, () => { try { return tfSeconds(tfOf()); } catch(e){ return 0; } }, false);
+  return clockFormat((t, s) => { try { return s >= 86400 ? t : Clock.wall(realStart(symOf(), t - TZ_OFF, s)); } catch(e){ return t; } }, () => { try { return tfSeconds(tfOf()); } catch(e){ return 0; } }, false);
 }
 /* the same for a chart whose candles carry their real UTC start (the Classic replay): shown in your clock.
    Daily and weekly candles show their date only; an MT5 day starts at 21:00 or 22:00 UTC, so the date is read half a day later. */
 function localClock(tfSecOf){
-  return clockFormat((t, s) => s >= 86400 ? t + 43200 : t + TZ_OFF, () => { try { return +tfSecOf() || 0; } catch(e){ return 0; } }, true);
+  return clockFormat((t, s) => s >= 86400 ? t + 43200 : Clock.wall(t), () => { try { return +tfSecOf() || 0; } catch(e){ return 0; } }, true);
 }
 /* shown(t, tfSec) = the second to print, read in UTC; dates = also print the axis's day, month and year marks from it */
 function clockFormat(shown, tf, dates){

@@ -2522,6 +2522,24 @@ html #tsTradeHost #botBody[data-sidetrade][data-sidelive] .blPart:is([data-blpar
 .cxNote { margin: 0; color: #5D6B88; font-size: 10.5px; line-height: 1.45; }
 .cxX:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { #cxCard { animation: none; } }
+/* ---------- Settings · Time & clock (js/tmsettings.js, Clock in js/config.js) ---------- */
+.crTz { display: grid; grid-template-columns: minmax(220px, 290px) 1fr; gap: 16px; align-items: stretch; margin-bottom: 6px; }
+.crTzNow { display: grid; align-content: center; gap: 6px; padding: 20px 22px; border-radius: 16px; background: radial-gradient(120% 90% at 0% 0%, rgba(79,216,247,.16), transparent 62%), linear-gradient(160deg, #0F1A31, #090F1D); border: 1px solid rgba(79,216,247,.28); }
+.crTzNow small { color: #7C8BA8; font: 700 10px Inter, sans-serif; letter-spacing: .14em; }
+.crTzNow b { color: #F2F6FF; font: 700 40px 'JetBrains Mono', monospace; letter-spacing: -.02em; font-variant-numeric: tabular-nums; text-shadow: 0 0 24px rgba(79,216,247,.35); }
+.crTzNow span { color: #C9D6EE; font: 500 13px Inter, sans-serif; } .crTzNow em { color: #4FD8F7; font: 600 11.5px Inter, sans-serif; font-style: normal; }
+.crTzGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; align-content: start; }
+.crTzCard { display: grid; gap: 3px; text-align: left; padding: 11px 12px; border-radius: 13px; border: 1px solid rgba(126,156,224,.14); background: #0A111F; color: #C9D6EE; cursor: pointer; transition: border-color .2s, transform .2s, background .2s; }
+.crTzCard:hover { transform: translateY(-2px); border-color: rgba(79,216,247,.45); }
+.crTzCard.on { border-color: #4FD8F7; background: linear-gradient(160deg, rgba(79,216,247,.14), rgba(10,17,31,.92)); box-shadow: 0 0 0 1px #4FD8F7 inset, 0 0 22px rgba(79,216,247,.15); }
+.crTzCard b { font: 600 12.5px Inter, sans-serif; color: #E6EEFF; } .crTzCard i { font: 700 17px 'JetBrains Mono', monospace; font-style: normal; color: #F2F6FF; font-variant-numeric: tabular-nums; }
+.crTzCard small { color: #7C8BA8; font-size: 10.5px; line-height: 1.35; } .crTzCard small em { font-style: normal; color: #FFB648; }
+.crTzSel { min-width: 260px; max-width: 100%; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(126,156,224,.22); background: #0A111F; color: #E6EEFF; font: 500 12.5px Inter, sans-serif; }
+.crTzNote { margin: 10px 4px 0; color: #7C8BA8; font-size: 11.5px; line-height: 1.6; } .crTzNote b { color: #C9D6EE; font-weight: 600; }
+.crTzCard:focus-visible, .crTzSel:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 2px; }
+@media (max-width: 760px){ .crTz { grid-template-columns: 1fr; } .crTzNow b { font-size: 32px; } }
+@media (prefers-reduced-motion: reduce){ .crTzCard { transition: none; } .crTzCard:hover { transform: none; } }
+
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @media (max-height: 940px) { #tmDock button { min-height: 44px; gap: 2px; padding: 4px 2px; } #tmDock button svg { width: 19px; height: 19px; } #tmDock .tmLogo { width: 40px; height: 40px; margin-bottom: 4px; } }

@@ -237,7 +237,7 @@ const PosLines = {
         ${hand ? `<span class="ppMv"><button data-ppmv="${esc(key)}#-1" ${i === 0 ? 'disabled' : ''} title="Move up">▲</button><button data-ppmv="${esc(key)}#1" ${i === sorted.length - 1 ? 'disabled' : ''} title="Move down">▼</button></span>` : ''}
         <button class="ppWho" data-ppfocus="${esc(key)}" title="${rows.length > 1 ? 'Show only this trade on the chart (press again: all of them)' : 'Highlight this trade on the chart'}">
           <b class="${p.dir > 0 ? 'up' : 'down'}">${r.live ? 'REAL ' : ''}${p.dir > 0 ? 'BUY' : 'SELL'}</b>${S.size ? ' ' + esc(p.lots ? p.lots + ' lot' : fmtNum(p.qty)) : ''}${S.bot ? ' · <span>' + esc(r.botName || r.bot) + '</span>' : ''}</button>
-        ${S.time ? (w => w ? `<span class="ppWhen" title="Opened ${esc(w.full)} (your computer’s clock)">🕒 ${esc(w.short)} <em>· ${esc(w.ago)}</em></span>` : '<span class="ppWhen"></span>')(this.openedAt(p.entryTime)) : ''}
+        ${S.time ? (w => w ? `<span class="ppWhen" title="Opened ${esc(w.full)} (${esc(typeof Clock !== 'undefined' ? Clock.name() : 'your computer’s clock')})">🕒 ${esc(w.short)} <em>· ${esc(w.ago)}</em></span>` : '<span class="ppWhen"></span>')(this.openedAt(p.entryTime)) : ''}
         ${S.pnl ? `<i class="${l.unreal >= 0 ? 'up' : 'down'}">${fmtC(l.unreal)}</i>` : '<i></i>'}
         <button class="ppClose" data-ppclose="${esc(key)}" title="Close this trade at the market price now — you confirm first">✕ Close at market</button>
       </div>` };

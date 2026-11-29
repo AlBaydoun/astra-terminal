@@ -28,7 +28,7 @@ const BotMarkets = {
   },
 
   /* "04.10.2026 12:14" in the computer's own clock */
-  stamp(t){ const d = new Date(t), p = n => String(n).padStart(2, '0'); return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); },
+  stamp(t){ const d = typeof Clock !== 'undefined' ? Clock.d(t) : new Date(t), p = n => String(n).padStart(2, '0'); return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); },
   lastFor(log, groupLabel){ for (let i = log.length - 1; i >= 0; i--){ const e = log[i]; if ((e.on || []).includes(groupLabel) || (e.off || []).includes(groupLabel)) return e; } return null; },
   describe(e){
     const parts = [];

@@ -35,13 +35,13 @@ const Replay = {
   px(p){ const a = Math.abs(p), d = a >= 1000 ? 1 : a >= 100 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : 5; return Number(p).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); },
   sym(s){ return String(s).replace(/\.(s|m|std)$/i, ''); },
   when(sec, t){ if (tfSeconds(t.tf) >= 86400){ const u = new Date(sec * 1000); return u.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }); }
-    const d = new Date((sec - Autopsy.shift(t.sym, sec)) * 1000); return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + d.toTimeString().slice(0, 5); },
+    const d = Clock.d((sec - Autopsy.shift(t.sym, sec)) * 1000); return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + d.toTimeString().slice(0, 5); },
   /* the time axis under the chart, in your clock: a mark at every round hour (or day, week, month) that fits, each
      right under its own candle, with the entry and the exit as coloured badges under theirs. MT5 candles are stamped in
      the broker's clock, so that is taken off first; daily and weekly candles are the broker's calendar days and keep their date. */
   axisT(c, g){ const { a, b, X, cw, W, padR, Hh, P, t, iE, iX, C } = g, tfS = tfSeconds(t.tf) || 60, day = tfS >= 86400, y = Hh - 7, MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], p2 = n => String(n).padStart(2, '0');
     const loc = i => { const s = P.t[i]; if (day){ const u = new Date(s * 1000); return { Y: u.getUTCFullYear(), M: u.getUTCMonth(), D: u.getUTCDate(), h: 0, m: 0, dn: Math.floor(s / 86400) }; }
-      const d = new Date((s - Autopsy.shift(t.sym, s)) * 1000); return { Y: d.getFullYear(), M: d.getMonth(), D: d.getDate(), h: d.getHours(), m: d.getMinutes(), dn: Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5) }; };
+      const d = Clock.d((s - Autopsy.shift(t.sym, s)) * 1000); return { Y: d.getFullYear(), M: d.getMonth(), D: d.getDate(), h: d.getHours(), m: d.getMinutes(), dn: Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5) }; };
     /* the step: the smallest round span whose marks stay about 80 px apart */
     const STEPS = [60, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800, 2592000, 7776000, 31536000], need = 80 / Math.max(0.5, cw) * tfS, st = STEPS.find(s => s >= need && s >= tfS) || 31536000;
     const key = L => st >= 31536000 ? L.Y : st >= 2592000 ? Math.floor((L.Y * 12 + L.M) / Math.round(st / 2592000)) : st >= 604800 ? Math.floor((L.dn + 3) / 7) : st >= 86400 ? Math.floor(L.dn / (st / 86400)) : L.dn * 1440 + Math.floor((L.h * 60 + L.m) / (st / 60));

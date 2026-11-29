@@ -77,7 +77,7 @@ const SidePanels = {
   clock(){ const el = this.$('tsClock'); if (!el) return; const now = Date.now(), open = this.SES.filter(s => this.isOpen(s, now));
     /* the next change: walk forward minute by minute (cheap: at most a weekend) */
     let next = null; for (let m = 1; m <= 3 * 1440 && !next; m += 1){ const t = now + m * 60000; for (const s of this.SES){ const a = this.isOpen(s, now + (m - 1) * 60000), b = this.isOpen(s, t); if (a !== b){ next = { s, open: b, m }; break; } } }
-    const fmt = m => m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + 'm', R = 22, cx = 28, cy = 28, nowD = new Date(now), myMin = nowD.getHours() * 60 + nowD.getMinutes(), ang = m => (m / 1440) * 2 * Math.PI - Math.PI / 2;
+    const fmt = m => m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + 'm', R = 22, cx = 28, cy = 28, nowD = Clock.d(now), myMin = nowD.getHours() * 60 + nowD.getMinutes(), ang = m => (m / 1440) * 2 * Math.PI - Math.PI / 2;
     /* each session as an arc on a 24-hour ring in YOUR time */
     const arcs = this.SES.map((s, k) => { const off = (this.local(s[1], now).min - myMin + 1440 * 2) % 1440, st0 = (s[2] * 60 - off + 1440) % 1440, len = (s[3] - s[2]) * 60, r = R - k * 3.2, a0 = ang(st0), a1 = ang(st0 + len), big = len > 720 ? 1 : 0, on = open.includes(s);
       return '<path d="M' + (cx + r * Math.cos(a0)).toFixed(2) + ' ' + (cy + r * Math.sin(a0)).toFixed(2) + ' A' + r + ' ' + r + ' 0 ' + big + ' 1 ' + (cx + r * Math.cos(a1)).toFixed(2) + ' ' + (cy + r * Math.sin(a1)).toFixed(2) + '" stroke="' + s[4] + '" stroke-width="2.4" fill="none" stroke-linecap="round" opacity="' + (on ? 1 : 0.28) + '"/>'; }).join('');
@@ -102,12 +102,12 @@ const SidePanels = {
     if (cur){ const af = J.find(x => x[0] >= cur[1]), brk = af && af[0] - cur[1] <= 30 * 60000 ? Math.round((af[0] - cur[1]) / 60000) : 0; return Object.assign(out, { open: true, start: cur[0], end: cur[1], next: cur[1], brk, frac: (cur[1] - now) / Math.max(1, cur[1] - cur[0]) }); }   /* brk: a short pause (a daily maintenance) right after this close */
     const hol = p.calendar && (MarketClock.holidays[MarketClock.day(now, p.zone).slice(0, 4)] || []).includes(MarketClock.day(now, p.zone).slice(5));
     return Object.assign(out, { open: false, holiday: hol, start: pv ? pv[1] : null, end: nx ? nx[0] : null, next: nx ? nx[0] : null, frac: nx && pv ? (nx[0] - now) / Math.max(1, nx[0] - pv[1]) : 1 }); },
-  when(ms){ const d = new Date(ms), t = new Date(), tm = new Date(t); tm.setDate(t.getDate() + 1); const hm = this.pad(d.getHours()) + ':' + this.pad(d.getMinutes());
+  when(ms){ const d = Clock.d(ms), t = Clock.d(Date.now()), tm = new Date(t); tm.setDate(t.getDate() + 1); const hm = this.pad(d.getHours()) + ':' + this.pad(d.getMinutes());
     return d.toDateString() === t.toDateString() ? 'today ' + hm : d.toDateString() === tm.toDateString() ? 'tomorrow ' + hm : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + hm; },
   short(ms){ const m = Math.max(0, Math.round(ms / 60000)); return m >= 1440 ? Math.floor(m / 1440) + 'd ' + Math.floor(m % 1440 / 60) + 'h' : m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + 'm'; },
   /* the card at the top of the Clock tab */
   mineHtml(now){ const M = this.mkt(now); if (!M) return ''; const E = s => this.esc(s), st = M.unknown ? 'unknown' : M.open ? 'open' : 'shut', pct = M.frac != null ? Math.round(Math.max(0, Math.min(1, M.frac)) * 100) : 0;
-    const d0 = new Date(now); d0.setHours(0, 0, 0, 0); const days = M.J ? [0, 1, 2, 3, 4, 5, 6].map(k => { const a = d0.getTime() + k * 86400000, b = a + 86400000, seg = M.J.filter(s => s[1] > a && s[0] < b).map(s => [(Math.max(a, s[0]) - a) / 864e5, (Math.min(b, s[1]) - a) / 864e5]);
+    const d0 = new Date(Clock.dayStart(now)); const days = M.J ? [0, 1, 2, 3, 4, 5, 6].map(k => { const a = d0.getTime() + k * 86400000, b = a + 86400000, seg = M.J.filter(s => s[1] > a && s[0] < b).map(s => [(Math.max(a, s[0]) - a) / 864e5, (Math.min(b, s[1]) - a) / 864e5]);
         return '<div class="tcmDay' + (k ? '' : ' now') + '"><span>' + (k ? new Date(a).toLocaleDateString('en-GB', { weekday: 'short' }) : 'Today') + '</span><div class="tcmTrack">' + seg.map(x => '<i style="left:' + (x[0] * 100).toFixed(2) + '%;width:' + Math.max(0.4, (x[1] - x[0]) * 100).toFixed(2) + '%"></i>').join('') + (k ? '' : '<em class="tcNow" style="left:' + ((now - a) / 864e5 * 100).toFixed(3) + '%"></em>') + '</div></div>'; }).join('') : '';
     const msg = M.unknown ? 'No published hours for this instrument' : M.always ? 'Open around the clock' : M.open ? 'closes ' + this.when(M.next) + (M.brk ? ' for a ' + M.brk + '-minute break' : '') : M.next ? 'opens ' + this.when(M.next) : 'no session in the next two weeks';
     return '<div class="tcMine ' + st + '" style="--mk:' + pct + '%;--c:' + M.color + '" data-tcmine="' + E(M.sym) + '"><div class="tcmFill" aria-hidden="true"></div>' +
@@ -120,12 +120,12 @@ const SidePanels = {
   hms(ms){ const t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, x = t % 60; return (h >= 24 ? Math.floor(h / 24) + 'd ' + (h % 24) + 'h' : h + ':' + this.pad(m) + ':' + this.pad(x)); },
   inZone(zone, ms){ return new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ms)); },
   /* the open stretches of a market group inside YOUR day, as fractions of 24 hours */
-  dayBars(p, sym, now){ if (typeof MarketClock === 'undefined') return []; const d0 = new Date(now); d0.setHours(0, 0, 0, 0); const a = d0.getTime(), b = a + 86400000, out = [];
+  dayBars(p, sym, now){ if (typeof MarketClock === 'undefined') return []; const d0 = new Date(Clock.dayStart(now)); const a = d0.getTime(), b = a + 86400000, out = [];
     for (let k = -1; k <= 1; k++){ const day = MarketClock.day(a + k * 86400000 + 43200000, p.zone); for (const [x, y] of MarketClock.ranges(p, day, sym)){ const s0 = Math.max(a, MarketClock.instant(day, x, p.zone)), s1 = Math.min(b, MarketClock.instant(day, y, p.zone)); if (s1 > s0) out.push([(s0 - a) / 86400000, (s1 - a) / 86400000]); } }
     return out; },
   groups(){ if (typeof MarketClock === 'undefined') return []; let syms = []; try { syms = MarketSources.brokerList(); } catch(e){} const by = {}; for (const s of syms){ let g = 'other'; try { g = MarketClock.group(s); } catch(e){} (by[g] = by[g] || []).push(s); }
     return MarketClock.profiles.filter(p => p.id !== 'other' && (by[p.id] || []).length).map(p => ({ p, syms: by[p.id] })); },
-  clockTab(full){ const el = this.$('tcBody'); if (!el) return; const now = Date.now(), d = new Date(now), myMin = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60, zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  clockTab(full){ const el = this.$('tcBody'); if (!el) return; const now = Date.now(), d = Clock.d(now), myMin = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60, zone = (Clock.c().zone === 'local' ? Clock.local() : Clock.label()) + ' · ' + Clock.utc(Clock.offsetAt(now));
     const G = this.groups(), st = G.map(g => ({ g, s: MarketClock.status(g.p, now, g.syms[0]) }));
     const MK = this.mkt(now), mkKey = MK ? MK.sym + '|' + (MK.open ? 1 : 0) + '|' + (MK.unknown ? 'u' : '') : '';
     const gKey = G.map(g => g.p.id + ':' + g.syms.length).join(',');

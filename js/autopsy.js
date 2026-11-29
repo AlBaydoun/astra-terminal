@@ -148,7 +148,7 @@ const Autopsy = {
   paintTrade(){
     const m = document.getElementById('auMain'), s = document.getElementById('auSide'); if (!m || !s) return; const t = this.trades.find(x => x.id === this.sel), V = this.view, F = t && this.facts[t.id];
     if (!t){ m.innerHTML = '<div class="auEmpty">No trade selected.</div>'; s.innerHTML = ''; return; }
-    const d0 = new Date(t.t0), d1 = new Date(t.t1), ds = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' + d.toTimeString().slice(0, 5), r = t.r != null ? t.r : (F && !F.err ? F.r : null);
+    const d0 = Clock.d(t.t0), d1 = Clock.d(t.t1), ds = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' + d.toTimeString().slice(0, 5), r = t.r != null ? t.r : (F && !F.err ? F.r : null);
     m.innerHTML = '<div class="auTitle"><div><b>' + this.esc(String(t.sym).replace(/\.(s|m|std)$/i, '')) + '</b><span class="auTag ' + (t.dir > 0 ? 'up' : 'dn') + '">' + (t.dir > 0 ? 'BUY' : 'SELL') + '</span><span class="auTag">' + this.esc(t.botName) + '</span>' + (t.src === 'live' ? '<span class="auTag live">LIVE</span>' : '<span class="auTag">paper</span>') +
       '<span class="auSeg small">' + Object.keys(this.TF).map(x => '<button class="auChip' + (x === t.tf ? ' on' : '') + '" data-ap="tf:' + x + '">' + x + '</button>').join('') + '</span></div>' +
       '<div class="auRes ' + (t.pnl > 0 ? 'up' : 'dn') + '"><b>' + (r != null ? this.sg(r, 2, 'R') : '') + '</b><span>' + this.sg(t.pnl, 2) + '</span></div></div>' +
@@ -208,7 +208,7 @@ const Autopsy = {
     dot(X(iE), Y(t.entry), C.cy, t.dir > 0 ? 'Buy' : 'Sell', t.dir < 0); dot(X(iX), Y(t.exit), win ? C.up : C.dn, 'Out ' + this.sg(V.F.r, 1, 'R'), t.dir > 0 === win);
     if (V.F.mfe > 0.3) dot(X(V.iBest), Y(t.dir > 0 ? P.h[V.iBest] : P.l[V.iBest]), C.am, 'best', t.dir > 0);
     if (V.F.mae > 0.3 && V.iWorst !== V.iBest) dot(X(V.iWorst), Y(t.dir > 0 ? P.l[V.iWorst] : P.h[V.iWorst]), C.dim, 'worst', t.dir < 0);
-    c.fillStyle = C.dim; c.textAlign = 'center'; const tl = i => { const d = new Date((P.t[i] - this.shift(t.sym, P.t[i])) * 1000); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' + d.toTimeString().slice(0, 5); };
+    c.fillStyle = C.dim; c.textAlign = 'center'; const tl = i => { const d = Clock.d((P.t[i] - this.shift(t.sym, P.t[i])) * 1000); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' + d.toTimeString().slice(0, 5); };
     c.fillText(tl(iE), Math.max(60, Math.min(w - padR - 60, X(iE))), h - 9); if (X(iX) - X(iE) > 130) c.fillText(tl(iX), Math.min(w - padR - 50, X(iX)), h - 9);
   },
   px(p){ const a = Math.abs(p), d = a >= 1000 ? 1 : a >= 100 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : 5; return Number(p).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); },
