@@ -10,6 +10,10 @@
      BOTS tab    in the new look, a tidy list of every page and bot (as in the studio's rail); a press opens it in
                  the studio. In the Classic look the tab is unchanged.
 
+     LIVE        the LIVE trading bot's own ticket can sit here too (from the trade pad or the top bar with Live chosen),
+                 filled in from its draft: the market, the side, and the lots, stop and target you set on the pad. Its
+                 bridge, session code, arming, typed confirmation, Calculate and Confirm all stay as they are.
+
    This file moves and draws. It sends nothing: a trade is placed, changed or closed only by the page's own buttons,
    pressed by you. */
 'use strict';
@@ -49,7 +53,7 @@ const SideTrade = window.SideTrade = {
   click(e){ const b = e.target.closest('[data-tr]'); if (b){ const k = b.dataset.tr;
       if (k === 'buy' || k === 'sell') this.ticket(STORE.symbol, k === 'buy' ? 1 : -1, STORE.tf);
       else if (k === 'close') this.release();
-      else if (k === 'full'){ this.release(); if (typeof Face !== 'undefined') Face.studio('manual'); }
+      else if (k === 'full'){ const lv = this.$('trTicket') && this.$('trTicket').classList.contains('trLiveT'); this.release(); if (typeof Face !== 'undefined'){ if (lv) Face.view('live', 'classic'); else Face.studio('manual'); } }
       else if (k.startsWith('scope:')){ this.scope = k.slice(6); this.filter(); }
       else if (k.startsWith('kind:')){ this.kind = k.slice(5); try { localStorage.setItem('astra_trade_kind', this.kind); } catch(x){} this.cards(true); }
       return; }
@@ -79,7 +83,7 @@ const SideTrade = window.SideTrade = {
     try { if (typeof SideBots !== 'undefined' && SideBots.inSide) SideBots.back(); } catch(e){}
     try { if (typeof BotStudio !== 'undefined') BotStudio.release(); } catch(e){}
     if (body.parentElement !== host){ this.home = { parent: body.parentElement, next: body.nextSibling }; host.appendChild(body); }
-    body.dataset.sidetrade = '1'; box.hidden = false;
+    body.dataset.sidetrade = '1'; delete body.dataset.sidelive; box.hidden = false; this.liveMark(false);
     if (Bots.active !== 'manual'){ Bots.active = 'manual'; try { if (Bots.renderNav) Bots.renderNav(); } catch(e){} Bots.render(); }
     /* the same filling as the Manual Trading Bot's own Buy / Sell: the instrument, its timeframe, market order, the side */
     const picker = this.$('mbSym'); if (!picker) return;
@@ -89,8 +93,28 @@ const SideTrade = window.SideTrade = {
     const side = document.querySelector('#tsTradeHost [data-mbside="' + dir + '"]'); if (side) side.click();
     try { Bots.manualCalc(); } catch(e){} const sl = this.$('mbSl'); if (sl) sl.focus({ preventScroll: true });
     host.scrollIntoView({ block: 'nearest' }); },
+  /* the LIVE trading bot's ticket in this panel: its draft set as its own picker and BUY / SELL set it, then drawn by its own code */
+  liveTicket(sym, dir, tf, pre){ const LM = typeof LiveManual !== 'undefined' ? LiveManual : null, body = this.$('botBody'), host = this.$('tsTradeHost'), box = this.$('trTicket'), say = (t, k) => { if (typeof toast === 'function') toast(t, k || 'info'); };
+    if (!LM || !body || !host || !box || typeof Bots === 'undefined'){ say('The live ticket is not available here.'); return false; }
+    this.show(); try { if (typeof SideBots !== 'undefined' && SideBots.inSide) SideBots.back(); } catch(e){} try { if (typeof BotStudio !== 'undefined') BotStudio.release(); } catch(e){}
+    if (body.parentElement !== host){ this.home = { parent: body.parentElement, next: body.nextSibling }; host.appendChild(body); }
+    body.dataset.sidetrade = '1'; body.dataset.sidelive = '1'; box.hidden = false; this.liveMark(true);
+    const side = dir > 0 ? 'buy' : 'sell'; let exact = sym, known = false; try { exact = typeof Feed !== 'undefined' && Feed.brokerName ? Feed.brokerName(sym) : sym; known = LM.symbols().includes(exact); } catch(e){}
+    const idle = !LM.busy && !(LM.auto && (LM.auto.running || LM.auto.starting));
+    if (idle && known){ if (LM.draft.sym !== exact){ LM.draft.sym = exact; LM.draft.lots = LM.draft.sl = LM.draft.tp = LM.draft.amount = ''; } if (LM.draft.side !== side){ LM.draft.side = side; LM.draft.sl = LM.draft.tp = ''; }
+      if (pre){ if (pre.lots > 0){ LM.draft.lots = String(pre.lots); LM.draft.amount = ''; } if (pre.sl > 0) LM.draft.sl = String(pre.sl); if (pre.tp > 0) LM.draft.tp = String(pre.tp); }
+      LM.revision++; LM.preview = null; }
+    if (Bots.active !== 'liveManual'){ Bots.active = 'liveManual'; try { if (Bots.renderNav) Bots.renderNav(); } catch(e){} } Bots.render();
+    host.scrollIntoView({ block: 'nearest' });
+    if (!idle) say('The live ticket is busy (an automatic session is running), so it was opened as it is. Nothing has been sent.', 'warn');
+    else if (!known) say(exact + ' is not on the live account’s list. Pick the market in the ticket.', 'warn');
+    else say('LIVE ticket · ' + exact + ' · ' + side.toUpperCase() + (pre && (pre.sl > 0 || pre.tp > 0) ? ' · stop and target filled in' : '') + '. Nothing has been sent: its own checks and Confirm come first.');
+    return true; },
+  /* the ticket's bar says which account it is */
+  liveMark(on){ const box = this.$('trTicket'); if (!box) return; box.classList.toggle('trLiveT', on); if (on) box.classList.remove('tpFast'); const b = box.querySelector('.trBar > b'); if (b) b.textContent = on ? 'LIVE ticket · real account' : 'Manual ticket';
+    try { if (typeof TradePlus !== 'undefined' && TradePlus.fastPaint) TradePlus.fastPaint(); } catch(e){} const f = box.querySelector('[data-tr="full"]'); if (f) f.title = on ? 'The whole LIVE trading bot page' : 'The whole Manual Trading Bot: rules, automatic entries, orders, results'; },
   release(){ const body = this.$('botBody'), host = this.$('tsTradeHost'), box = this.$('trTicket'); if (box) box.hidden = true; if (!body || !host || !host.contains(body)) return;
-    delete body.dataset.sidetrade; const h = this.home || {}, home = h.parent && h.parent.isConnected && !host.contains(h.parent) ? h.parent : document.querySelector('#bot-bots .botsWrap'); if (!home) return;
+    delete body.dataset.sidetrade; delete body.dataset.sidelive; const h = this.home || {}, home = h.parent && h.parent.isConnected && !host.contains(h.parent) ? h.parent : document.querySelector('#bot-bots .botsWrap'); if (!home) return;
     try { home.insertBefore(body, h.next && h.next.parentNode === home ? h.next : null); } catch(e){ home.appendChild(body); } },
 
   /* ---------- the cards: Open Trades' own, refreshed by its own code, pointed at this panel ---------- */

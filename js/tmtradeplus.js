@@ -20,6 +20,7 @@
                 for today, the last day, week or month, everything, or between two dates. A row opens to
                 its facts and notes; Review opens it in the Autopsy room.
 
+   With Live chosen, BUY and SELL put the LIVE trading bot's ticket in the side panel (SideTrade.liveTicket).
    This file opens pages, fills the ticket's side and market, and keeps notes. It has no call that places,
    changes or closes an order, arms anything or changes a limit. */
 'use strict';
@@ -171,7 +172,7 @@ const TradePlus = window.TradePlus = {
   prices(){ if (!this.on()) return; const a = this.$('tpAsk'), b = this.$('tpBid'); if (!a || !b || typeof STORE === 'undefined') return; const q = STORE.tickers.get(STORE.symbol) || {}, ask = q.ask || q.last || q.price, bid = q.bid || q.last || q.price, ta = this.px(+ask), tb = this.px(+bid);
     if (a.textContent !== ta) a.textContent = ta; if (b.textContent !== tb) b.textContent = tb; },
   go(dir){ if (typeof STORE === 'undefined' || !STORE.symbol){ if (typeof toast === 'function') toast('Choose a market first.', 'info'); return; } const sym = STORE.symbol, tf = STORE.tf;
-    if (this.mode() === 'live') return this.live(sym, dir);
+    if (this.mode() === 'live'){ if (typeof SideTrade !== 'undefined' && SideTrade.liveTicket){ const run = () => { if (!SideTrade.liveTicket(sym, dir, tf)) this.live(sym, dir); }; if (typeof Face !== 'undefined' && Face.room !== 'chart'){ Face.go('chart'); setTimeout(run, 220); } else run(); return; } return this.live(sym, dir); }
     const open = () => { try { const m = this.$('main'); if (document.documentElement.dataset.chartmax === '1' && typeof App !== 'undefined' && App.setMax) App.setMax(false); if (m && (m.classList.contains('sideClosed') || m.classList.contains('sideMin')) && typeof SideWindow !== 'undefined') SideWindow.action('restore'); } catch(e){}
       try { WorkspaceUI.openManual(sym, dir, tf); } catch(e){ console.warn('ticket', e); } setTimeout(() => this.fastPaint(), 60); };
     if (typeof Face !== 'undefined' && Face.room !== 'chart'){ Face.go('chart'); setTimeout(open, 220); } else open(); },
@@ -197,7 +198,8 @@ const TradePlus = window.TradePlus = {
     const full = bar.querySelector('[data-tr="full"]'); full ? bar.insertBefore(b, full) : bar.appendChild(b); b.addEventListener('click', e => { e.stopPropagation(); this.put(this.FKEY, this.fast() ? '0' : '1'); this.fastPaint(); });
     const p = document.createElement('p'); p.id = 'tpFastHint'; p.className = 'tpFastHint'; bar.after(p); this.fastPaint(); },
   HIDDEN: [['mbQty', 'Lots'], ['mbEntry', 'Entry price']],
-  fastPaint(){ const box = this.$('trTicket'), b = this.$('tpFastBtn'), p = this.$('tpFastHint'); if (!box || !b || !p) return; const f = this.fast(); box.classList.toggle('tpFast', f); b.textContent = f ? 'Fast ✓' : 'Fast'; b.classList.toggle('on', f);
+  fastPaint(){ const box = this.$('trTicket'), b = this.$('tpFastBtn'), p = this.$('tpFastHint'); if (!box || !b || !p) return; const lv = box.classList.contains('trLiveT'); b.hidden = lv; p.hidden = lv; if (lv){ box.classList.remove('tpFast'); return; }   /* the live ticket shows every field, always */
+    const f = this.fast(); box.classList.toggle('tpFast', f); b.textContent = f ? 'Fast ✓' : 'Fast'; b.classList.toggle('on', f);
     if (!f){ if (p.textContent) p.textContent = ''; p.hidden = true; return; }
     /* a field that is hidden but filled in still counts: say so */
     const used = []; try { const ot = this.$('mbOrderType'); if (ot && ot.value && ot.value !== 'market') used.push('Order type: ' + ot.value); for (const [id, name] of this.HIDDEN){ const el = this.$(id); if (el && String(el.value || '').trim() && !(el.closest('[hidden]'))) used.push(name + ': ' + el.value); } } catch(e){}

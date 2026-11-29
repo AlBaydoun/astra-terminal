@@ -14,7 +14,7 @@ const TmKeys = {
   DEF: {
     'room:chart': 'Alt+1', 'room:live': 'Alt+2', 'room:deep': 'Alt+3', 'room:livedive': 'Alt+4', 'room:dash': 'Alt+5',
     'room:autopsy': 'Alt+6', 'room:inspect': 'Alt+7', 'room:markets': 'Alt+8', 'room:settings': 'Alt+9',
-    'side:next': 'Ctrl+PageDown', 'side:prev': 'Ctrl+PageUp', 'side:tssig': 'Alt+S', 'side:tstrade': 'Alt+T', 'side:tslayers': 'Alt+L', 'side:watch': 'Alt+Q', 'side:ai': 'Alt+A',
+    'pad:open': 'Enter', 'side:next': 'Ctrl+PageDown', 'side:prev': 'Ctrl+PageUp', 'side:tssig': 'Alt+S', 'side:tstrade': 'Alt+T', 'side:tslayers': 'Alt+L', 'side:watch': 'Alt+Q', 'side:ai': 'Alt+A',
     'panel:observer': 'Alt+O',
     'bar:tmPenBtn': 'Alt+P', 'bar:tmEntryBtn': 'Alt+X', 'bar:tmCleanBtn': 'Alt+C', 'bar:tmLinesBtn': 'Alt+G',
     'tool:max': 'Alt+M', 'tool:keys': 'Alt+K',
@@ -29,7 +29,7 @@ const TmKeys = {
     'Ctrl+=': 'it zooms', 'Ctrl+-': 'it zooms', 'Ctrl+0': 'it resets the zoom', 'Alt+F4': 'it closes the window',
     'Ctrl+T': 'it opens a browser tab', 'Ctrl+N': 'it opens a browser window', 'Ctrl+L': 'it is the address bar', 'Ctrl+F': 'it finds in the page',
     'Ctrl+P': 'it prints', 'Ctrl+S': 'it saves the page', 'Tab': 'it moves between controls', 'Shift+Tab': 'it moves between controls',
-    'Enter': 'it presses the button in focus', 'Escape': 'it closes things', 'Space': 'it presses the button in focus',
+    'Escape': 'it closes things', 'Space': 'it presses the button in focus',
   },
   LABEL: { tmPenBtn: 'Pen: draw on the chart', tmEntryBtn: 'From entry: what a trade from a candle would have done', tmStudioBtn: 'Studio view of this chart',
     tmLinesBtn: 'Trade lines: hide / show', tmCleanBtn: 'Clean: only the candles', tmMarkBtn: 'Put a mark', tmMagicBtn: 'Magic pen', tmMarkList: 'My marks' },
@@ -55,6 +55,7 @@ const TmKeys = {
     add('tool:keys', 'General', 'This list of shortcuts', () => this.open());
     add('tool:find', 'General', 'Find anything (also Ctrl+K)', () => { if (F) F.palette(true); });
     if (F) for (const r of F.ROOMS) if (!r.sep && r.dock !== false) add('room:' + r.id, 'Rooms', r.label, () => F.go(r.id), r.tip);
+    add('pad:open', 'Trading', 'Trade pad: big BUY and SELL over the chart', () => { if (typeof TradePad !== 'undefined') TradePad.toggle(); }, 'Paper or Live, the prices and the spread; BUY or SELL opens the ticket (paper) or the LIVE trading bot, as the top bar does. Nothing is placed from the pad.');
     add('side:next', 'Side panel', 'Next side tab', () => this.sideStep(1), 'The tab to the right of the one open in the side panel (after the last, the first)');
     add('side:prev', 'Side panel', 'Previous side tab', () => this.sideStep(-1), 'The tab to the left of the one open in the side panel (before the first, the last)');
     document.querySelectorAll('#sideTabs button[data-tab]').forEach(b => { const t = b.dataset.tab, full = (F && F.SIDE && F.SIDE[t]) || b.title || txt(b);
@@ -108,6 +109,9 @@ const TmKeys = {
     if (S && S.map){ const sc = S.combo(e); if (Object.values(S.map).includes(sc)) return;
       /* …unless the keyboard is in another language, where Classic reads a different letter: then it is run from here */
       const ca = S.ACTIONS.find(a => S.map[a.id] === combo); if (ca){ if (ca.when && !ca.when()) return; e.preventDefault(); e.stopImmediatePropagation(); try { ca.run(); } catch(err){} return; } }
+    /* Enter, Space and the like stay with whatever has the focus: a button, a link, a field, a menu, a confirmation */
+    if (/^(Enter|Space)$/.test(combo)){ const t = e.target; if (t && t.closest && t.closest('button, a[href], input, select, textarea, summary, label, [role="button"], [role="option"], [role="tab"], [role="menuitem"], [contenteditable="true"], [data-sym]')) return;
+      if (document.querySelector('dialog[open], #posConfirm, #tsClockPop:not([hidden]), #plkCard:not([hidden]), #tmiWhen:not([hidden])')) return; const mk = this.$('tkModal'); if (mk && !mk.hidden) return; }
     const M = this.load(), id = Object.keys(M).find(k => M[k] === combo); if (!id) return;
     const it = this.catalog().find(x => x.id === id); if (!it || !it.run) return;
     e.preventDefault(); e.stopImmediatePropagation();

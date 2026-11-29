@@ -2357,6 +2357,43 @@ html[data-face="tm"] .skComps { border-color: rgba(255,208,112,.42); background:
 .tcMvR { display: inline-flex; gap: 2px; margin-left: 6px; flex: none; }
 .tcArrBar { display: flex; justify-content: flex-end; gap: 6px; } .tcArrBar button { height: 24px; padding: 0 10px; border-radius: 8px; border: 1px solid #16223A; background: rgba(8,14,28,.5); color: #5D6B88; font: 600 10px Inter, sans-serif; cursor: pointer; } .tcArrBar button:hover { color: #C9D4EA; border-color: rgba(79,216,247,.4); } .tcArrBar button.on { color: #061018; background: #4FD8F7; border-color: transparent; }
 .tcBlkBar button:focus-visible, .tcMvR button:focus-visible, .tcArrBar button:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 1px; }
+/* ---------- the trade pad: BUY and SELL, big, over the chart (js/tmtradepad.js) ---------- */
+#tpPad { position: fixed; z-index: 8600; display: grid; place-items: center; background: radial-gradient(60% 60% at 50% 50%, rgba(4,8,16,.55), rgba(4,8,16,.78)); backdrop-filter: blur(3px); animation: pdIn .16s ease-out; }
+#tpPad[hidden] { display: none; } #tpPad:focus { outline: none; }
+@keyframes pdIn { from { opacity: 0; } } @keyframes pdUp { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+.pdCard { width: min(640px, calc(100% - 32px)); max-height: calc(100% - 24px); overflow-x: hidden; overflow-y: auto; container-type: inline-size; box-sizing: border-box; display: grid; gap: 14px; padding: 18px 20px 16px; border-radius: 20px; border: 1px solid rgba(79,216,247,.35); background: linear-gradient(180deg, rgba(14,22,39,.98), rgba(8,13,25,.98)); box-shadow: 0 30px 80px rgba(0,0,0,.65); color: #C9D4EA; font: 500 12px Inter, sans-serif; animation: pdUp .2s cubic-bezier(.2,.9,.25,1); }
+#tpPad.live .pdCard { border-color: rgba(255,182,72,.6); box-shadow: 0 30px 80px rgba(0,0,0,.65), 0 0 0 1px rgba(255,182,72,.2) inset, 0 0 40px rgba(255,182,72,.12); }
+.pdHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; } .pdHead > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; } .pdHead small { flex: 1 1 100%; color: #7C8BA8; font: 700 9.5px Inter, sans-serif; letter-spacing: .14em; }
+.pdHead b { color: #E6EEFF; font: 700 26px 'Space Grotesk', Inter, sans-serif; letter-spacing: -.01em; } .pdHead span { color: #9FB3D6; font-size: 12.5px; }
+.pdSt { text-decoration: none; padding: 2px 8px; border-radius: 7px; font: 800 10px Inter, sans-serif; letter-spacing: .06em; background: rgba(126,156,224,.15); color: #C9D4EA; align-self: center; } .pdSt.on { background: #3DDC97; color: #04140C; } .pdSt.off { background: #FF6B7A; color: #1A0408; }
+.pdX { flex: none; width: 34px; height: 34px; border-radius: 10px; border: 1px solid #1F2C48; background: #0B1324; color: #9FB0CF; font-size: 14px; cursor: pointer; } .pdX:hover { color: #fff; border-color: rgba(255,107,122,.6); }
+.pdMode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: #0B1324; border: 1px solid rgba(126,156,224,.15); }
+.pdMode button { display: grid; gap: 1px; padding: 8px 10px; border: 0; border-radius: 11px; background: transparent; color: #7C8BA8; cursor: pointer; text-align: center; transition: background .15s, color .15s; } .pdMode b { font: 700 14px Inter, sans-serif; } .pdMode small { font-size: 10.5px; opacity: .8; }
+.pdMode button[data-pdm="paper"].on { background: linear-gradient(180deg, rgba(79,216,247,.3), rgba(79,216,247,.14)); color: #E6EEFF; box-shadow: inset 0 0 0 1px rgba(79,216,247,.55); }
+.pdMode button[data-pdm="live"].on { background: linear-gradient(180deg, rgba(255,182,72,.32), rgba(255,182,72,.14)); color: #FFE6B8; box-shadow: inset 0 0 0 1px rgba(255,182,72,.65); }
+.pdBtns { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 10px; }
+.pdB { position: relative; display: grid; place-content: center; gap: 4px; min-height: 150px; padding: 14px; border: 0; border-radius: 18px; cursor: pointer; color: #fff; text-align: center; transition: transform .12s, box-shadow .15s, filter .15s; }
+.pdB small { font: 800 15px Inter, sans-serif; letter-spacing: .16em; opacity: .9; } .pdB b { font: 700 30px/1 'JetBrains Mono', monospace; letter-spacing: -.02em; }
+.pdB kbd { position: absolute; top: 10px; right: 12px; padding: 1px 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,.35); font: 700 10px 'JetBrains Mono', monospace; opacity: .75; }
+.pdB.buy { background: linear-gradient(180deg, #34D68E, #179660); box-shadow: 0 12px 30px rgba(61,220,151,.28), inset 0 1px 0 rgba(255,255,255,.25); } .pdB.sell { background: linear-gradient(180deg, #FF7A88, #C93F52); box-shadow: 0 12px 30px rgba(255,107,122,.28), inset 0 1px 0 rgba(255,255,255,.25); }
+.pdB:hover { transform: translateY(-2px); filter: brightness(1.08); } .pdB:active { transform: translateY(1px) scale(.99); } .pdB:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.pdSpread { display: grid; place-content: center; gap: 3px; min-width: 86px; text-align: center; } .pdSpread small { color: #7C8BA8; font: 700 9.5px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; } .pdSpread b { color: #E6EEFF; font: 600 11.5px 'JetBrains Mono', monospace; }
+.pdSay { margin: 0; color: #9FB3D6; font-size: 12px; line-height: 1.5; } .pdSay b { color: #FFB648; letter-spacing: .04em; }
+.pdKeys { margin: 0; color: #5D6B88; font-size: 11px; } .pdKeys kbd { padding: 0 5px; border-radius: 5px; border: 1px solid #1F2C48; background: #0B1324; color: #C9D4EA; font: 600 10px 'JetBrains Mono', monospace; }
+.pdMode button:focus-visible, .pdX:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 2px; }
+@container (max-width: 480px) { .pdBtns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .pdSpread { grid-column: 1 / -1; grid-row: 2; } .pdB { min-height: 110px; } .pdB b { font-size: 22px; } }
+@media (prefers-reduced-motion: reduce) { #tpPad, .pdCard { animation: none; } .pdB { transition: none; } }
+/* the trade pad's preset and the way to the side panel; the live ticket's bar in the side panel */
+.pdB em { font: 600 10.5px Inter, sans-serif; font-style: normal; opacity: .85; letter-spacing: .02em; }
+.pdCfg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pdCfgF { display: grid; gap: 3px; min-width: 0; } .pdCfgF span { color: #7C8BA8; font: 700 9.5px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.pdCfgF input { width: 100%; min-width: 0; height: 34px; box-sizing: border-box; border-radius: 10px; border: 1px solid rgba(126,156,224,.22); background: #0B1324; color: #E6EEFF; font: 600 14px 'JetBrains Mono', monospace; padding: 0 10px; color-scheme: dark; } .pdCfgF input:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 1px; }
+.pdCfgF input::placeholder { color: #4A5875; font: 500 12px Inter, sans-serif; }
+.pdNow { color: #3DDC97; }
+.pdSide { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: #5D6B88; font-size: 11px; } .pdSide button { height: 26px; padding: 0 10px; border-radius: 8px; border: 1px solid #1F2C48; background: #0B1324; color: #9FB0CF; font: 600 11px Inter, sans-serif; cursor: pointer; } .pdSide button:hover { color: #fff; border-color: rgba(79,216,247,.45); } .pdSide button:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 1px; }
+#trTicket.trLiveT { border-color: rgba(255,182,72,.55) !important; box-shadow: 0 0 0 1px rgba(255,182,72,.2) inset; } #trTicket.trLiveT .trBar > b { color: #FFB648; }
+/* the LIVE ticket in the side panel shows its own parts: where it stands, the connection and unlock, the order, and its confirmation */
+html #tsTradeHost #botBody[data-sidetrade][data-sidelive] .blPart:is([data-blpart="banner"], [data-blpart="state"], [data-blpart="connection"], [data-blpart="order"], [data-blpart="confirm"]) { display: block !important; }
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @media (max-height: 940px) { #tmDock button { min-height: 44px; gap: 2px; padding: 4px 2px; } #tmDock button svg { width: 19px; height: 19px; } #tmDock .tmLogo { width: 40px; height: 40px; margin-bottom: 4px; } }
