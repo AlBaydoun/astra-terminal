@@ -223,7 +223,7 @@ const ChartPatterns = {
       ctx.font = '700 13px ' + (getComputedStyle(document.body).getPropertyValue('--font-sans') || 'sans-serif');
       let y = 74; const x = 12;
       if (!this.atLive){ const t0 = (Chart.raw[this.endIdx] || {}).time;
-        if (t0) lines.unshift(['⏪ as of ' + new Date((t0 - TZ_OFF) * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' — scroll right for live', '#9fb0c8']); }
+        if (t0) lines.unshift(['⏪ as of ' + new Date((typeof realStart === 'function' ? realStart(STORE.symbol, t0 - TZ_OFF, tfSeconds(STORE.tf)) : t0 - TZ_OFF) * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' — scroll right for live', '#9fb0c8']); }
       for (const [t, col] of lines){ const tw = ctx.measureText(t).width + 18; ctx.fillStyle = 'rgba(6,10,22,.82)'; this.pill(ctx, x, y - 11, tw, 22, 6); ctx.fill();
         ctx.strokeStyle = this.rgba(col, 0.7); ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = col; ctx.textBaseline = 'middle'; ctx.fillText(t, x + 9, y + 0.5); y += 26; ctx.font = '600 12px ' + (getComputedStyle(document.body).getPropertyValue('--font-sans') || 'sans-serif'); }
     }
