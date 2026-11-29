@@ -2450,6 +2450,9 @@ html #tsTradeHost #botBody[data-sidetrade][data-sidelive] .blPart:is([data-blpar
 :is(.sgBlock[data-sgb] > h5, #rpSig .rsFam[data-rsf] > h6) { cursor: pointer; user-select: none; border-radius: 6px; } :is(.sgBlock[data-sgb] > h5, #rpSig .rsFam[data-rsf] > h6):hover { color: #8FEBFF; }
 :is(.sgBlock[data-sgb] > h5, #rpSig .rsFam[data-rsf] > h6)::before { content: '▾'; display: inline-block; width: 10px; margin-right: 2px; color: #7C8BA8; transition: transform .15s; }
 :is(.sgBlock[data-sgb] > h5, #rpSig .rsFam[data-rsf] > h6):focus-visible { outline: 2px solid #4FD8F7; outline-offset: 2px; }
+/* a Deep Dive section folds from its title */
+.tmiSec > .tmiSecIn > .tmiCard > h3 { cursor: pointer; border-radius: 6px; } .tmiSec > .tmiSecIn > .tmiCard > h3:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 3px; }
+.tmiSec > .tmiSecIn > .tmiCard > h3::after { content: '▾'; order: -1; margin-right: -4px; color: #5D6B88; font-size: 11px; opacity: 0; transition: opacity .15s; } .tmiSec > .tmiSecIn > .tmiCard > h3:hover::after, .tmiSec > .tmiSecIn > .tmiFolded > h3::after { opacity: 1; } .tmiSec > .tmiSecIn > .tmiFolded > h3::after { content: '▸'; }
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @media (max-height: 940px) { #tmDock button { min-height: 44px; gap: 2px; padding: 4px 2px; } #tmDock button svg { width: 19px; height: 19px; } #tmDock .tmLogo { width: 40px; height: 40px; margin-bottom: 4px; } }
