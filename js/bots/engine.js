@@ -69,7 +69,8 @@ const BotEngine = {
   },
   unsaved: new WeakSet(),
 
-  dayKey(ts){ return new Date(ts || Date.now()).toISOString().slice(0, 10); },
+  /* the paper day a moment belongs to, on the clock chosen in Settings → Time & clock (UTC before that setting existed) */
+  dayKey(ts){ const v = ts || Date.now(); if (typeof Clock === 'undefined' || !Clock.d) return new Date(v).toISOString().slice(0, 10); const d = Clock.d(v), p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); },
 
   // Replay permission belongs to a disposable ledger, never to a saved bot setting.
   replays: new WeakSet(),

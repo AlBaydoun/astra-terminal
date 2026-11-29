@@ -63,7 +63,7 @@ const BotDash = {
   },
 
   dayOf(ts){
-    const d = new Date(ts);
+    const d = typeof Clock !== 'undefined' ? Clock.d(ts) : new Date(ts);
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   },
 
@@ -260,9 +260,9 @@ const BotDash = {
   rankDays(){ const v = +((lsGet(this.RANK_KEY, {}) || {}).days); return [7, 14, 30, 90].includes(v) ? v : 14; },
   rankStats(all, W){
     const today = this.dayOf(Date.now());
-    const cut = new Date(); cut.setHours(0, 0, 0, 0); cut.setDate(cut.getDate() - (W - 1));
-    const since = cut.getTime();
-    const yest = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return this.dayOf(d.getTime()); })();
+    const cut = typeof Clock !== 'undefined' ? Clock.d(Date.now()) : new Date(); cut.setHours(0, 0, 0, 0); cut.setDate(cut.getDate() - (W - 1));
+    const since = typeof Clock !== 'undefined' ? Clock.real(cut) : cut.getTime();
+    const yest = (() => { const d = typeof Clock !== 'undefined' ? Clock.d(Date.now()) : new Date(); d.setDate(d.getDate() - 1); return typeof Clock !== 'undefined' ? this.dayOf(Clock.real(d)) : this.dayOf(d.getTime()); })();
     const byBot = {};
     for (const t of all) (byBot[t.bot] = byBot[t.bot] || []).push(t);
     const rows = [];
@@ -303,7 +303,7 @@ const BotDash = {
   rankView(all){
     const W = this.rankDays(), rows = this.rankStats(all, W);
     const act = rows.filter(r => r.S.n), idle = rows.length - act.length;
-    const days = []; for (let i = W - 1; i >= 0; i--){ const d = new Date(); d.setDate(d.getDate() - i); days.push(this.dayOf(d.getTime())); }
+    const days = []; for (let i = W - 1; i >= 0; i--){ const d = typeof Clock !== 'undefined' ? Clock.d(Date.now()) : new Date(); d.setDate(d.getDate() - i); days.push(this.dayOf(typeof Clock !== 'undefined' ? Clock.real(d) : d.getTime())); }
     const strip = r => '<span class="rkStrip">' + days.slice(-Math.min(W, 30)).map(d => { const v = r.dayNet[d]; return `<i class="${v == null ? '' : v > 0 ? 'up' : 'down'}" title="${esc(d)}: ${v == null ? 'no closed trades' : this.money(v)}"></i>`; }).join('') + '</span>';
     const top = act.filter(r => r.S.net > 0).slice(0, 3);
     const head = `<div class="rkHead"><span>Period</span>${[7, 14, 30, 90].map(d => `<button class="bMini${d === W ? ' on' : ''}" data-rankdays="${d}">${d} days</button>`).join('')}

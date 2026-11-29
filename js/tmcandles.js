@@ -14,12 +14,14 @@ const CandleArt = window.CandleArt = {
        ['d2capsule', 'Capsules', 'Pill-shaped bodies, with a dot at the high and at the low'],
        ['d2aurora', 'Aurora', 'The body brightens from its open to its close, so the direction reads inside each candle'],
        ['d2blueprint', 'Blueprint', 'A technical drawing: outlines, capped wicks, falling candles hatched'],
-       ['d2lantern', 'Lanterns', 'Dark bodies lit from the end where they closed']],
+       ['d2lantern', 'Lanterns', 'Dark bodies lit from the end where they closed'],
+       ['d2time', 'Time-lit', 'Bright where the price stayed longest inside the candle, almost clear where it spent under 1% of its time']],
   D3: [['d3block', 'Blocks 3D', 'Solid blocks with a lit top and a shaded side'],
        ['d3cylinder', 'Cylinders 3D', 'Round pillars with a lit cap, on a thin rod'],
        ['d3crystal', 'Crystals 3D', 'Cut gems: six facets, light from the upper left'],
        ['d3tube', 'Glass tubes 3D', 'A glass tube from the low to the high, filled from the open to the close'],
-       ['d3bevel', 'Embossed 3D', 'Raised tiles with a bevelled edge and a shadow']],
+       ['d3bevel', 'Embossed 3D', 'Raised tiles with a bevelled edge and a shadow'],
+       ['d3time', 'Time-lit 3D', 'Solid candles lit by time: the longest stay glows, a level under 1% of the candle’s time is almost clear']],
   CLEAR: 'rgba(0,0,0,0)',
   $: id => document.getElementById(id),
   is(id){ return /^d[23]/.test(id || ''); },
@@ -55,7 +57,8 @@ const CandleArt = window.CandleArt = {
     const X = i => { const x = ts.logicalToCoordinate(i); return x == null ? NaN : x; }, Y = p => { const y = S.priceToCoordinate(p); return y == null ? NaN : y; };
     const cw = b > a ? Math.max(1, (X(b) - X(a)) / (b - a)) : (ts.options().barSpacing || 6), [UP, DN] = CandleStyles.colors(), w = Math.max(1, cw * (id.charAt(1) === '3' ? 0.6 : 0.7)), glow = b - a <= 240;
     c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip();
-    for (let i = a; i <= b; i++){ const k = V[i], x = X(i); if (!k || !isFinite(x)) continue; const yo = Y(k.open), yh = Y(k.high), yl = Y(k.low), yc = Y(k.close); if (!isFinite(yo + yh + yl + yc)) continue; this.one(c, id, x, w, cw, yo, yh, yl, yc, k.close >= k.open ? UP : DN, glow); }
+    const isT = this.isTime(id), sym0 = STORE.symbol, tf0 = STORE.tf; if (isT && V[a] && V[b]) this.want(sym0, tf0, V[a].rawTime, V[b].rawTime, () => this.later());
+    for (let i = a; i <= b; i++){ const k = V[i], x = X(i); if (!k || !isFinite(x)) continue; const yo = Y(k.open), yh = Y(k.high), yl = Y(k.low), yc = Y(k.close); if (!isFinite(yo + yh + yl + yc)) continue; this.one(c, id, x, w, cw, yo, yh, yl, yc, k.close >= k.open ? UP : DN, glow, isT ? this.prof(sym0, tf0, k.rawTime) : null, Y); }
     c.restore();
     /* the last price keeps its colour on the scale */
     const L = V[n - 1], pc = L.close >= L.open ? UP : DN; if (this._plc !== pc){ this._plc = pc; try { S.applyOptions({ priceLineColor: pc }); } catch(e){} } },
@@ -65,8 +68,9 @@ const CandleArt = window.CandleArt = {
   tone(rgb, m, a){ return 'rgba(' + rgb.map(x => Math.round(m >= 1 ? x + (255 - x) * Math.min(1, m - 1) : x * m)).join(',') + ',' + (a == null ? 1 : a) + ')'; },
 
   /* one candle of design `id`, in pixels: centre x, body width w, candle pitch cw, and the four prices as y */
-  one(c, id, x, w, cw, yo, yh, yl, yc, hex, glow){
+  one(c, id, x, w, cw, yo, yh, yl, yc, hex, glow, pr, Y){
     const up = yc <= yo, top = Math.min(yo, yc), bh = Math.max(1.5, Math.abs(yo - yc)), bot = top + bh, C = this.rgb(hex), T = (m, a) => this.tone(C, m, a), l = x - w / 2, r = l + w; c.lineWidth = 1; c.shadowBlur = 0;
+    if (this.isTime(id)) return this.lit(c, id === 'd3time', x, w, cw, yo, yh, yl, yc, T, pr, Y, glow);
     if (w < 3.4){ c.fillStyle = T(1, 1); c.fillRect(x - 0.5, yh, 1, Math.max(1, yl - yh)); c.fillRect(l, top, Math.max(1, w), bh); return; }
     const line = (col, lw, y0, y1) => { if (y1 - y0 < 0.5) return; c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(x, y0); c.lineTo(x, y1); c.stroke(); };
     const rr = (X, Y, Wd, Hh, rad) => { Wd = Math.max(0.5, Wd); Hh = Math.max(0.5, Hh); c.beginPath(); c.roundRect(X, Y, Wd, Hh, Math.max(0, Math.min(rad, Wd / 2, Hh / 2))); };
@@ -125,13 +129,61 @@ const CandleArt = window.CandleArt = {
       default: { c.fillStyle = T(1, 1); c.fillRect(x - 0.5, yh, 1, Math.max(1, yl - yh)); c.fillRect(l, top, w, bh); }
     } },
 
+  /* ---------- Time-lit: each candle lit by how long the price stayed at each of its levels ----------
+     The smaller candles inside the candles on screen are read (GET only, the same way the candle X-ray reads them),
+     each small candle's time is shared over its own range, and every level of the big candle is lit by its share
+     of the candle's time: the longest stay glows, a level that took under 1% of the time is almost clear. */
+  TIME: ['d2time', 'd3time'],
+  isTime(id){ return this.TIME.includes(id); },
+  TL: {}, B: 14,
+  TSUBS: [['1m', 60], ['5m', 300], ['15m', 900], ['30m', 1800], ['1h', 3600], ['4h', 14400]],
+  /* ask for the profiles of the candles from r0 to r1 (their starts, as stamped); redraw() runs when they arrive */
+  want(sym, tf, r0, r1, redraw){ if (!sym || !(r1 >= r0) || typeof Autopsy === 'undefined' || typeof API === 'undefined') return; const tfS = typeof tfSeconds === 'function' ? tfSeconds(tf) : 0; if (!tfS || tfS >= 604800) return;
+    const key = sym + '|' + tf, E = this.TL[key] || (this.TL[key] = { prof: new Map(), lo: Infinity, hi: -Infinity, at: 0 }); if (E.busy) return;
+    let kind = 'none'; try { kind = Autopsy.kind(sym); } catch(e){} if (kind !== 'bridge' && kind !== 'binance'){ E.why = 'This market gives no smaller candles.'; return; }
+    const nowRaw = Math.floor(Date.now() / 1000) + (Autopsy.shift ? Autopsy.shift(sym) || 0 : 0), span = r1 - r0 + tfS, cap = kind === 'binance' ? 1000 : 20000;
+    const sub = this.TSUBS.find(([, s]) => s < tfS && tfS / s <= 120 && (span * 1.6) / s <= cap); if (!sub){ E.why = tfS <= 60 ? 'One-minute candles have nothing smaller inside them.' : 'Too many candles on screen to light: zoom in a little.'; return; }
+    const recent = r1 + 2 * tfS >= nowRaw, fresh = Date.now() - E.at < (recent ? 60000 : 3600000);
+    if (E.sub === sub[0] && E.lo <= r0 && E.hi >= r1 && fresh) return; if (Date.now() - (E.tried || 0) < 4000) return; E.tried = Date.now();
+    const [stf, ss] = sub, pad = Math.round(span * 0.3), a = Math.floor((r0 - pad) / tfS) * tfS, z = Math.min(nowRaw + tfS, r1 + pad + tfS);
+    E.busy = true; E.why = '';
+    const get = () => kind === 'bridge' ? (Math.ceil((nowRaw + tfS - a) / ss) + 10 > 60000 ? Promise.resolve(null) : API.klines(sym, stf, Math.ceil((nowRaw + tfS - a) / ss) + 10, { from: a }))
+      : API.binanceKlines(Feed.route(sym).addr, stf, Math.min(1000, Math.ceil((z - a) / ss) + 5), (z + ss) * 1000);
+    (Autopsy.one ? Autopsy.one(get) : get()).then(bars => { E.busy = false; E.at = Date.now(); if (!bars || !bars.length){ E.why = 'The smaller candles did not come back just now.'; return; }
+      const tm = b => b.rawTime != null ? b.rawTime : b.time, G = new Map();
+      for (const b of bars){ const t = tm(b), h = +b.high, l = +b.low; if (!(h >= l) || !isFinite(t)) continue; const k = Math.floor(t / tfS) * tfS; let g = G.get(k); if (!g) G.set(k, g = []); g.push([l, h]); }
+      const B = this.B, P = new Map(); for (const [k, g] of G){ if (g.length < 2) continue; let lo = Infinity, hi = -Infinity; for (const [l, h] of g){ if (l < lo) lo = l; if (h > hi) hi = h; } const step = (hi - lo) / B || 1e-12, bins = new Array(B).fill(0);
+        for (const [l, h] of g){ const i0 = Math.max(0, Math.min(B - 1, Math.floor((l - lo) / step))), i1 = Math.max(0, Math.min(B - 1, Math.floor((h - lo) / step))), n = i1 - i0 + 1; for (let j = i0; j <= i1; j++) bins[j] += 1 / n; }
+        const tot = bins.reduce((s, v) => s + v, 0) || 1; for (let j = 0; j < B; j++) bins[j] /= tot; P.set(k, { lo, hi, bins, max: Math.max(...bins) }); }
+      E.prof = P; E.lo = a; E.hi = Math.min(z, nowRaw); E.sub = stf; try { redraw && redraw(); } catch(e){} }, () => { E.busy = false; E.at = Date.now(); E.why = 'The smaller candles did not come back just now.'; }); },
+  prof(sym, tf, raw){ const E = this.TL[sym + '|' + tf]; return E && raw != null ? E.prof.get(raw) || null : null; },
+  /* one candle of any design, for pages that draw their own candles (the Replay studio, Inspect) */
+  candle(c, id, x, cw, Y, o, h, l, cl, sym, tf, raw){ const [UP, DN] = CandleStyles.colors(), d3 = id.charAt(1) === '3', w = Math.max(1, cw * (d3 ? 0.6 : 0.7)), yo = Y(o), yh = Y(h), yl = Y(l), yc = Y(cl); if (!isFinite(yo + yh + yl + yc)) return;
+    this.one(c, id, x, w, cw, yo, yh, yl, yc, cl >= o ? UP : DN, true, this.isTime(id) ? this.prof(sym, tf, raw) : null, Y); },
+  /* the drawing: slices from the low to the high, each as bright as its share of the candle's time */
+  lit(c, d3, x, w, cw, yo, yh, yl, yc, T, pr, Y, glow){ const top = Math.min(yo, yc), bh = Math.max(1.5, Math.abs(yo - yc)), bot = top + bh, l = x - w / 2, r = l + w, ww = Math.max(1.2, w * 0.2), d = d3 ? Math.min(cw * 0.22, 8) : 0;
+    const poly = (pts, fill) => { c.beginPath(); for (let i = 0; i < pts.length; i += 2) i ? c.lineTo(pts[i], pts[i + 1]) : c.moveTo(pts[i], pts[i + 1]); c.closePath(); c.fillStyle = fill; c.fill(); };
+    /* the shape, faintly, so a candle never disappears */
+    c.strokeStyle = T(1, pr ? 0.16 : 0.45); c.lineWidth = 1; c.beginPath(); c.moveTo(x, yh); c.lineTo(x, yl); c.stroke(); c.strokeRect(l + 0.5, top + 0.5, Math.max(0.5, w - 1), Math.max(0.5, bh - 1));
+    if (!pr || !Y){ c.fillStyle = T(1, 0.3); c.fillRect(l, top, w, bh); if (d3){ poly([r, top, r + d, top - d, r + d, bot - d, r, bot], T(0.5, 0.3)); poly([l, top, l + d, top - d, r + d, top - d, r, top], T(1.4, 0.3)); } return; }
+    const B = pr.bins.length, step = (pr.hi - pr.lo) / B; let capDone = false;
+    for (let j = B - 1; j >= 0; j--){ const s = pr.bins[j], rel = pr.max > 0 ? s / pr.max : 0, a = s < 0.01 ? 0.045 : 0.12 + 0.88 * Math.pow(rel, 0.8), ya = Y(pr.lo + (j + 1) * step), yb = Y(pr.lo + j * step); if (!isFinite(ya + yb)) continue;
+      const hot = rel >= 0.999, col = T(1 + 0.45 * rel, a); if (hot && glow){ c.shadowColor = T(1.3, 0.95); c.shadowBlur = 12; }
+      const bt = Math.max(ya, top), bb = Math.min(yb, bot);
+      if (bb > bt){ c.fillStyle = col; c.fillRect(l, bt, w, bb - bt + 0.4); if (d3){ c.shadowBlur = 0; poly([r, bt, r + d, bt - d, r + d, bb - d, r, bb], T(0.55 + 0.25 * rel, a)); if (!capDone){ capDone = true; poly([l, bt, l + d, bt - d, r + d, bt - d, r, bt], T(1.5, Math.max(a, 0.35))); } } }
+      for (const [p0, p1] of [[ya, Math.min(yb, top)], [Math.max(ya, bot), yb]]) if (p1 > p0){ c.fillStyle = col; c.fillRect(x - ww / 2, p0, ww, p1 - p0 + 0.4); if (d3){ c.shadowBlur = 0; poly([x + ww / 2, p0, x + ww / 2 + d * 0.4, p0 - d * 0.4, x + ww / 2 + d * 0.4, p1 - d * 0.4, x + ww / 2, p1], T(0.55, a)); } }
+      c.shadowBlur = 0; }
+    c.shadowBlur = 0; },
+  /* a made-up profile for the menu's small sample */
+  sampleProf(b, i){ const lo = b[2], hi = b[1], B = this.B, peak = [0.75, 0.4, 0.55, 0.25, 0.6, 0.85][i % 6], bins = []; for (let j = 0; j < B; j++){ const u = (j + 0.5) / B, v = Math.exp(-Math.pow((u - peak) / 0.16, 2)); bins.push(v < 0.04 ? 0.002 : v); }
+    const tot = bins.reduce((s, v) => s + v, 0); for (let j = 0; j < B; j++) bins[j] /= tot; return { lo, hi, bins, max: Math.max(...bins) }; },
   /* the menu: a small sample of each design, and the designs in their own two groups */
   thumb(cv, sh, UP, DN){ const c = cv.getContext('2d'), W = cv.width, H = cv.height, D = [[33, 40, 31, 38], [38, 47, 36, 45], [45, 48, 39, 41], [41, 43, 33, 35], [35, 46, 34, 44], [44, 54, 42, 52]], n = D.length, cw = (W - 16) / n, d3 = sh.charAt(1) === '3', Y = v => H - 9 - (v - 29) / 27 * (H - 18);
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); D.forEach((b, i) => this.one(c, sh, 8 + (i + 0.5) * cw - (d3 ? 2 : 0), cw * (d3 ? 0.6 : 0.7), cw, Y(b[0]), Y(b[1]), Y(b[2]), Y(b[3]), b[3] >= b[0] ? UP : DN, true)); c.shadowBlur = 0; },
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); D.forEach((b, i) => this.one(c, sh, 8 + (i + 0.5) * cw - (d3 ? 2 : 0), cw * (d3 ? 0.6 : 0.7), cw, Y(b[0]), Y(b[1]), Y(b[2]), Y(b[3]), b[3] >= b[0] ? UP : DN, true, this.isTime(sh) ? this.sampleProf(b, i) : null, Y)); c.shadowBlur = 0; },
   group(p){ const first = p.querySelector('.tmShapes'); if (!first) return; let after = first;
     for (const [title, re] of [['Advanced 2D designs', /^d2/], ['Advanced 3D designs', /^d3/]]){ const bs = [...first.querySelectorAll('[data-shape]')].filter(b => re.test(b.dataset.shape)); if (!bs.length) continue;
       const h = document.createElement('h4'); h.textContent = title; const d = document.createElement('div'); d.className = 'tmShapes'; bs.forEach(b => d.appendChild(b)); after.after(h); h.after(d); after = d; }
-    if (after !== first){ const n = document.createElement('p'); n.className = 'tmNote'; n.textContent = 'The advanced designs redraw the same candles on the main chart: every open, high, low and close stays at its real price, in the colours chosen below.'; after.after(n); }
+    if (after !== first){ const n = document.createElement('p'); n.className = 'tmNote'; n.textContent = 'The advanced designs redraw the same candles on the main chart, in the Replay studio and in Inspect: every open, high, low and close stays at its real price, in the colours chosen below. Time-lit candles read the smaller candles inside the ones on screen, like the X-ray, so they light up a moment after the chart moves; one-minute candles have nothing smaller and stay faint.'; after.after(n); }
     p.style.maxHeight = 'calc(100vh - 96px)'; p.style.overflowY = 'auto'; },
 };
 CandleArt.register();
