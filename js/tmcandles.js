@@ -35,7 +35,7 @@ const CandleArt = window.CandleArt = {
     const oT = Chart.tickUpdate; Chart.tickUpdate = function(){ const r = oT.apply(this, arguments); if (self.cur()) self.later(); return r; };
     if (typeof Draw !== 'undefined' && !Draw._caWrap){ Draw._caWrap = true; const o = Draw.redraw.bind(Draw); Draw.redraw = (...a) => { const r = o(...a); if (self.cur()) self.later(); return r; }; }
     try { Chart.main.timeScale().subscribeVisibleLogicalRangeChange(() => this.later()); } catch(e){}
-    document.addEventListener('candlestyle', () => this.later()); addEventListener('resize', () => this.later()); setInterval(() => { if (this.cur()) this.later(); }, 1500);
+    document.addEventListener('candlestyle', () => { this.later(); this.cellsLater(); }); addEventListener('resize', () => { this.later(); this.cellsLater(); }); setInterval(() => { if (this.cur()) this.later(); if (this.cur() || this._cellHid) this.cellsLater(); }, 1500);
     new MutationObserver(() => this.later()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-face', 'data-tmroom'] });
     /* the Chart-type list of the Classic look learns them too */
     const sel = this.$('chartType'); if (sel) for (const s of this.D2.concat(this.D3)) if (![...sel.options].some(o => o.value === 'x:' + s[0])){ const o = document.createElement('option'); o.value = 'x:' + s[0]; o.textContent = s[1]; sel.appendChild(o); }
@@ -63,6 +63,27 @@ const CandleArt = window.CandleArt = {
     /* the last price keeps its colour on the scale */
     const L = V[n - 1], pc = L.close >= L.open ? UP : DN; if (this._plc !== pc){ this._plc = pc; try { S.applyOptions({ priceLineColor: pc }); } catch(e){} } },
 
+  /* ---------- the small charts of the multi-chart layout: the same designs, each on its own instrument ---------- */
+  cellsLater(){ if (this._craf) return; this._craf = requestAnimationFrame(() => { this._craf = 0; try { this.cellsPaint(); } catch(e){ console.warn('candle designs, small charts', e); } }); },
+  cellsPaint(){ if (typeof Multi === 'undefined' || !Multi.cells) return; const id = this.cur(); let hid = false; for (const cell of Multi.cells) if (this.cellOne(cell, id)) hid = true; this._cellHid = hid; },
+  cellOne(cell, id){ const box = cell && cell.el && cell.el.querySelector('.miniChart'), S = cell && cell.price; if (!box || !S || !cell.chart) return false;
+    let cv = cell._caCv; if (!cv || !cv.isConnected){ cv = cell._caCv = document.createElement('canvas'); cv.className = 'caMini'; cv.setAttribute('aria-hidden', 'true'); cv.style.cssText = 'position:absolute;left:0;top:0;z-index:2;pointer-events:none'; box.appendChild(cv);
+      try { cell.chart.timeScale().subscribeVisibleLogicalRangeChange(() => this.cellsLater()); } catch(e){} }
+    const T = this.CLEAR;
+    if (!id){ if (cell._caHid){ cell._caHid = false; try { S.applyOptions({ upColor: CFG.UP, downColor: CFG.DOWN, wickUpColor: CFG.UP, wickDownColor: CFG.DOWN, borderUpColor: CFG.UP, borderDownColor: CFG.DOWN, borderVisible: false }); } catch(e){} } cv.hidden = true; return false; }
+    try { if (S.options().upColor !== T){ S.applyOptions({ upColor: T, downColor: T, wickUpColor: T, wickDownColor: T, borderUpColor: T, borderDownColor: T, borderVisible: false }); } } catch(e){} cell._caHid = true; cv.hidden = false;
+    let psw = 0, tsh = 0; try { psw = cell.chart.priceScale('right').width() || 0; } catch(e){} try { tsh = cell.chart.timeScale().height() || 0; } catch(e){}
+    const W = Math.max(0, box.clientWidth - psw), H = Math.max(0, box.clientHeight - tsh), dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); const V = cell.data || [], n = V.length; if (W < 30 || n < 1) return true;
+    const ts = cell.chart.timeScale(), vr = ts.getVisibleLogicalRange(); if (!vr) return true; const a = Math.max(0, Math.floor(vr.from) - 1), b = Math.min(n - 1, Math.ceil(vr.to) + 1); if (b < a) return true;
+    const X = i => { const x = ts.logicalToCoordinate(i); return x == null ? NaN : x; }, Y = p => { const y = S.priceToCoordinate(p); return y == null ? NaN : y; };
+    const cw = b > a ? Math.max(1, (X(b) - X(a)) / (b - a)) : (ts.options().barSpacing || 6), [UP, DN] = CandleStyles.colors(), w = Math.max(1, cw * (id.charAt(1) === '3' ? 0.6 : 0.7)), isT = this.isTime(id);
+    if (isT && V[a] && V[b]) this.want(cell.sym, cell.tf, V[a].rawTime, V[b].rawTime, () => this.cellsLater());
+    c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip();
+    for (let i = a; i <= b; i++){ const k = V[i], x = X(i); if (!k || !isFinite(x)) continue; const yo = Y(k.open), yh = Y(k.high), yl = Y(k.low), yc = Y(k.close); if (!isFinite(yo + yh + yl + yc)) continue;
+      this.one(c, id, x, w, cw, yo, yh, yl, yc, k.close >= k.open ? UP : DN, b - a <= 160, isT ? this.prof(cell.sym, cell.tf, k.rawTime) : null, Y); }
+    c.restore(); return true; },
   rgb(hex){ const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return [124, 139, 168]; const v = parseInt(m[1], 16); return [v >> 16, (v >> 8) & 255, v & 255]; },
   /* a tone of a colour: above 1 it goes towards white, below 1 towards black */
   tone(rgb, m, a){ return 'rgba(' + rgb.map(x => Math.round(m >= 1 ? x + (255 - x) * Math.min(1, m - 1) : x * m)).join(',') + ',' + (a == null ? 1 : a) + ')'; },
@@ -183,7 +204,7 @@ const CandleArt = window.CandleArt = {
   group(p){ const first = p.querySelector('.tmShapes'); if (!first) return; let after = first;
     for (const [title, re] of [['Advanced 2D designs', /^d2/], ['Advanced 3D designs', /^d3/]]){ const bs = [...first.querySelectorAll('[data-shape]')].filter(b => re.test(b.dataset.shape)); if (!bs.length) continue;
       const h = document.createElement('h4'); h.textContent = title; const d = document.createElement('div'); d.className = 'tmShapes'; bs.forEach(b => d.appendChild(b)); after.after(h); h.after(d); after = d; }
-    if (after !== first){ const n = document.createElement('p'); n.className = 'tmNote'; n.textContent = 'The advanced designs redraw the same candles on the main chart, in the Replay studio and in Inspect: every open, high, low and close stays at its real price, in the colours chosen below. Time-lit candles read the smaller candles inside the ones on screen, like the X-ray, so they light up a moment after the chart moves; one-minute candles have nothing smaller and stay faint.'; after.after(n); }
+    if (after !== first){ const n = document.createElement('p'); n.className = 'tmNote'; n.textContent = 'The advanced designs redraw the same candles on the main chart, the small charts, the Replay studio and Inspect: every open, high, low and close stays at its real price, in the colours chosen below. Time-lit candles read the smaller candles inside the ones on screen, like the X-ray, so they light up a moment after the chart moves; one-minute candles have nothing smaller and stay faint.'; after.after(n); }
     p.style.maxHeight = 'calc(100vh - 96px)'; p.style.overflowY = 'auto'; },
 };
 CandleArt.register();
