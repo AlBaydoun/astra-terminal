@@ -24,6 +24,8 @@
   #hint { right: 12px; bottom: 12px; padding: 6px 10px; border-radius: 10px; background: rgba(8,13,24,.75); color: #8696B4; font-size: 10.5px; }
   body.embed #bar, body.embed #title { display: none; } body:not(.embed) #hint { bottom: 74px; }
   #err { position: fixed; inset: 0; display: none; place-content: center; text-align: center; padding: 30px; color: #FFC24B; }
+.xrTag { position: fixed; z-index: 6; pointer-events: none; font: 600 10.5px Inter, system-ui, sans-serif; padding: 3px 7px; border-radius: 7px; background: rgba(7,12,23,.9); border: 1px solid rgba(230,238,255,.5); color: #E6EEFF; white-space: nowrap; transform: translate(calc(-100% - 12px), -50%); }
+.xrTag.c { transform: translate(12px, -50%); } .xrTag.up { border-color: #3DDC97; color: #3DDC97; } .xrTag.dn { border-color: #FF6B7A; color: #FF6B7A; } .xrTag small { display: block; color: #7C8BA8; font-size: 9px; letter-spacing: .08em; }
 </style>
 </head>
 <body>
@@ -175,7 +177,29 @@ const seek = document.getElementById('seek'), play = document.getElementById('pl
 const setSeek = () => { if (!W) return; seek.value = Math.round(W.pos / (W.N - 1) * 1000); const i = Math.round(W.pos), c = W.C[i]; now.textContent = new Date(c.t * 1000).toISOString().slice(5, 16).replace('T', ' ') + '  ·  ' + fmt(c.c) + (i >= W.iE ? '  ·  ' + W.pc(c.c) : ''); };
 seek.addEventListener('input', () => { if (!W) return; playing = false; play.textContent = '▶'; W.pos = seek.value / 1000 * (W.N - 1); W.shown = W.pos; setSeek(); });
 play.addEventListener('click', () => { if (!W) return; playing = !playing; play.textContent = playing ? '❚❚' : '▶'; if (playing && W.pos >= W.N - 1.001){ W.pos = W.shown = Math.max(0, W.iE - 2); } });
-addEventListener('message', e => { if (e.origin !== location.origin || !e.data) return; const m = e.data; if (m.fan === 'data' && m.d) build(m.d); else if (m.fan === 'cur' && W){ W.pos = Math.max(0, Math.min(W.N - 1, +m.cur || 0)); if (Math.abs(W.pos - W.shown) > 3) W.shown = W.pos; } });
+/* ---------- the candle X-ray, asked for by the page around this frame (the Deep Dive journey, inside one trade) ----------
+   A candle is found by its column on the screen (its high and low projected), lit with a glass column and a dot where it
+   opened and where it closed, with their times and prices; a press on it tells the page, which opens its X-ray card. */
+const XR = { on: false, labels: [], pin: -1, hov: -1 };
+function xrInit(){ if (XR.g) return; const g = new THREE.Group(), col = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0x4fd8f7, transparent: true, opacity: 0.18, depthWrite: false })),
+    so = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), new THREE.MeshBasicMaterial({ color: 0xe6eeff })), sc = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), new THREE.MeshBasicMaterial({ color: 0x3ddc97 }));
+  g.add(col, so, sc); g.visible = false; scene.add(g); Object.assign(XR, { g, col, so, sc }); const mk = c => { const e = document.createElement('div'); e.className = 'xrTag ' + c; e.style.display = 'none'; document.body.appendChild(e); return e; }; XR.eo = mk('o'); XR.ec = mk('c'); }
+function xrPick(cx, cy){ if (!W || !W.C) return -1; const v = new THREE.Vector3(), P = (x, y) => { v.set(x, y, 2.25).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; }; let best = -1, bd = 1e9;
+  const lim = Math.min(W.N - 1, Math.round(W.shown != null ? W.shown : W.N - 1));
+  for (let i = 0; i <= lim; i++){ const c = W.C[i], a = P(W.Xi(i), W.Yp(c.h)), b = P(W.Xi(i), W.Yp(c.l)), s = P(W.Xi(i) + 0.55, W.Yp(c.h)); if (a[2] > 1 || b[2] > 1) continue;
+    const x = (a[0] + b[0]) / 2, half = Math.max(4, Math.abs(s[0] - a[0])), top = Math.min(a[1], b[1]) - 3, bot = Math.max(a[1], b[1]) + 3; if (Math.abs(cx - x) <= half && cy >= top && cy <= bot && Math.abs(cx - x) < bd){ bd = Math.abs(cx - x); best = i; } }
+  return best; }
+function xrFrame(){ if (!XR.g){ if (!XR.on) return; xrInit(); } if (!XR.g.parent) scene.add(XR.g); const i = XR.hov >= 0 ? XR.hov : XR.pin, c = W && W.C ? W.C[i] : null;
+  if (!XR.on || !c){ XR.g.visible = false; XR.eo.style.display = XR.ec.style.display = 'none'; return; }
+  const x = W.Xi(i), z = 2.25, yh = W.Yp(c.h), yl = W.Yp(c.l), up = c.c >= c.o; XR.g.visible = true; XR.col.position.set(x, (yh + yl) / 2, z); XR.col.scale.set(1.5, Math.max(0.3, yh - yl) + 0.7, 2.2);
+  XR.col.material.color.set(up ? 0x3ddc97 : 0xff6b7a); XR.col.material.opacity = i === XR.pin ? 0.26 : 0.18; XR.so.position.set(x - 0.8, W.Yp(c.o), z); XR.sc.position.set(x + 0.8, W.Yp(c.c), z); XR.sc.material.color.set(up ? 0x3ddc97 : 0xff6b7a);
+  const L = XR.labels[i] || {}, v = new THREE.Vector3(), put = (el, m, txt, cls) => { v.copy(m.position).project(camera); const on = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && txt; el.style.display = on ? '' : 'none'; if (!on) return; el.className = 'xrTag ' + cls; el.innerHTML = txt; el.style.left = ((v.x + 1) / 2 * innerWidth).toFixed(1) + 'px'; el.style.top = ((1 - v.y) / 2 * innerHeight).toFixed(1) + 'px'; };
+  put(XR.eo, XR.so, L.o ? '<small>OPENED</small>' + L.o : '', 'o'); put(XR.ec, XR.sc, L.c ? '<small>CLOSED</small>' + L.c : '', 'c ' + (up ? 'up' : 'dn')); }
+{ let xd = null; canvas.addEventListener('pointerdown', e => { xd = { x: e.clientX, y: e.clientY }; });
+  canvas.addEventListener('pointermove', e => { if (!XR.on || e.buttons) return; const i = xrPick(e.clientX, e.clientY); if (i !== XR.hov){ XR.hov = i; canvas.style.cursor = i >= 0 ? 'pointer' : ''; } });
+  canvas.addEventListener('pointerleave', () => { XR.hov = -1; });
+  canvas.addEventListener('pointerup', e => { const d = xd; xd = null; if (!XR.on || !d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return; try { parent.postMessage({ fan: 'xrPress', i: xrPick(e.clientX, e.clientY), x: e.clientX, y: e.clientY }, location.origin); } catch(x){} }); }
+addEventListener('message', e => { if (e.origin !== location.origin || !e.data) return; const m = e.data; if (m.fan === 'xr'){ XR.on = !!m.on; if (m.labels) XR.labels = m.labels; XR.pin = m.pin == null ? -1 : +m.pin; if (!XR.on) XR.hov = -1; return; } if (m.fan === 'data' && m.d) build(m.d); else if (m.fan === 'cur' && W){ W.pos = Math.max(0, Math.min(W.N - 1, +m.cur || 0)); if (Math.abs(W.pos - W.shown) > 3) W.shown = W.pos; } });
 if (!EMBED) fetch('sample.json').then(r => r.json()).then(d => { const all = d.candles, C = all.slice(-54), cl = C.map(c => c[4]); let iE = 0; for (let i = 1; i < Math.floor(C.length * 0.42); i++) if (cl[i] < cl[iE]) iE = i; const entry = cl[iE], last = cl[C.length - 1], dir = last >= entry ? 1 : -1, tp = entry + 0.9 * (last - entry), sl = entry - 0.36 * (tp - entry); let iX = C.length - 1, exit = last;
   for (let i = iE + 1; i < C.length; i++){ if ((C[i][3] - sl) * dir <= 0){ iX = i; exit = sl; break; } if ((C[i][2] - tp) * dir >= 0){ iX = i; exit = tp; break; } } build({ sym: d.symbol, tf: d.tf, dir, entry, exit, sl, tp, iE, iX, bars: C, cur: C.length - 1 }); }).catch(() => fail('The sample candles could not be read.'));
 
@@ -187,7 +211,7 @@ const v3 = new THREE.Vector3(); let t = 0, last = performance.now();
   if (goal){ cam.target.lerp(goal.t, 0.08); cam.r += (goal.r - cam.r) * 0.08; cam.th += (goal.th - cam.th) * 0.08; cam.ph += (goal.ph - cam.ph) * 0.08; if (Math.abs(goal.r - cam.r) < 0.2 && Math.abs(goal.th - cam.th) < 0.004) goal = null; }
   else if (follow && W.heroX != null){ cam.target.x += (W.heroX - cam.target.x) * 0.06; cam.r += (Math.min(cam.r, 70) - cam.r) * 0.04; }
   else if (spin) cam.th += Math.sin(t * 0.16) * 0.0009;
-  if (W.tick) W.tick(t, dt); camApply(); renderer.render(scene, camera);
+  if (W.tick) W.tick(t, dt); camApply(); renderer.render(scene, camera); xrFrame();
   for (const m of W.marks){ if (m.el.style.visibility === 'hidden'){ continue; } v3.copy(m.v).project(camera); const on = v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1; m.el.style.display = on ? '' : 'none'; if (on){ m.el.style.left = ((v3.x + 1) / 2 * innerWidth).toFixed(1) + 'px'; m.el.style.top = ((1 - v3.y) / 2 * innerHeight).toFixed(1) + 'px'; } }
 })();
 window.__ready = true;

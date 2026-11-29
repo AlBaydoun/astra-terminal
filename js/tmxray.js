@@ -33,7 +33,7 @@ const CandleXray = window.CandleXray = {
     try { Chart.main.timeScale().subscribeVisibleLogicalRangeChange(() => this.paint()); } catch(e){}
     if (typeof Draw !== 'undefined' && !Draw._cxWrap){ Draw._cxWrap = true; const o = Draw.redraw.bind(Draw); Draw.redraw = (...a) => { const r = o(...a); this.paint(); return r; }; }
     addEventListener('resize', () => this.paint()); document.addEventListener('keydown', e => { if (e.key === 'Escape' && this.cardEl && !this.cardEl.hidden) this.close(); });
-    this.replay(); this.inspectHook(); this.miniHook(); this.journeyHook(); setInterval(() => { this.inspectHook(); this.miniHook(); this.journeyHook(); }, 2000); this.sync(); return true; },
+    this.replay(); this.inspectHook(); this.miniHook(); this.journeyHook(); this.j3Hook(); setInterval(() => { this.inspectHook(); this.miniHook(); this.journeyHook(); this.j3Hook(); }, 2000); this.sync(); return true; },
   live(){ return this.on && this.face() && document.documentElement.dataset.tmroom === 'chart'; },
   /* the candle under the pointer only when the pointer is ON it: within its body's width and between its high and its low
      (a few pixels of slack so a thin candle can still be pressed); anywhere else on the chart, lines included, is nothing */
@@ -152,13 +152,24 @@ const CandleXray = window.CandleXray = {
   jIdx(x){ const g = typeof DeepPlus !== 'undefined' ? DeepPlus.geo : null; if (!g || !g.Y || x < 6 || x > g.W) return null; return Math.max(g.va, Math.min(g.vb, g.va + Math.floor((x - 6) / g.cw))); },
   jHit(cx, cy, cv){ const J = DeepPlus.J, g = DeepPlus.geo; if (!J || !J.inside || !g || !g.Y) return null; const r = cv.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, i = this.jIdx(x), p = i != null ? J.pts[i] : null; if (!p) return null;
     return this.onCandle(x, y, g.X(i), g.cw, g.Y(p.h), g.Y(p.l)) ? i : null; },
-  jPaint(){ const host = this.$('tmiJ2'); let cv = this.$('cxJ'); if (!host){ if (cv) cv.remove(); return; } if (!cv || cv.parentElement !== host.parentElement){ if (cv) cv.remove(); cv = document.createElement('canvas'); cv.id = 'cxJ'; cv.className = 'cxRp'; cv.setAttribute('aria-hidden', 'true'); host.parentElement.appendChild(cv); }
+  jPaint(){ try { this.jSync3(); } catch(e){} const host = this.$('tmiJ2'); let cv = this.$('cxJ'); if (!host){ if (cv) cv.remove(); return; } if (!cv || cv.parentElement !== host.parentElement){ if (cv) cv.remove(); cv = document.createElement('canvas'); cv.id = 'cxJ'; cv.className = 'cxRp'; cv.setAttribute('aria-hidden', 'true'); host.parentElement.appendChild(cv); }
     cv.hidden = host.hidden; if (host.hidden) return; cv.style.left = host.offsetLeft + 'px'; cv.style.top = host.offsetTop + 'px';
     const dpr = window.devicePixelRatio || 1, W = host.clientWidth, H = host.clientHeight; if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
     const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); const J = DeepPlus.J, g = DeepPlus.geo; if (!this.on || !J || !J.inside || !g || !g.Y) return; const t = J.t, tf = this.tfSec(t.tf);
     const draw = (i, pinned) => { const p = J.pts[i]; if (!p || i < g.va || i > g.vb) return; this.light(c, { x: g.X(i), cw: Math.max(3, g.cw), Y: g.Y, b: { open: p.o, high: p.h, low: p.l, close: p.c }, when: typeof candleWhen === 'function' ? candleWhen(this.realOf(t.sym, p.t, t.tf), tf) : null, W: g.W, H: g.H ? g.H - 20 : H, pinned }); };
     let pi = -1; if (this.pin && this.pin.where === 'journey' && this.pin.sym === t.sym && this.pin.tf === t.tf){ pi = J.pts.findIndex(p => p.t === this.pin.raw); if (pi >= 0) draw(pi, true); }
     const p = this._jp; if (p){ const i = this.jIdx(p.x), q = i != null ? J.pts[i] : null; if (q && i !== pi && this.onCandle(p.x, p.y, g.X(i), g.cw, g.Y(q.h), g.Y(q.l))) draw(i, false); } },
+  /* the 3D journey: the scene in its frame finds the candle; this sends it the switch, the pinned candle and the labels */
+  j3(){ const fr = this.$('tmiJ3'); return fr && !fr.hidden && fr.contentWindow ? fr : null; },
+  jSync3(force){ const fr = this.j3(); if (!fr || typeof DeepPlus === 'undefined') return; const J = DeepPlus.J, on = !!(this.on && J && J.inside), t = on ? J.t : null;
+    const pin = on && this.pin && this.pin.where === 'journey' && this.pin.sym === t.sym && this.pin.tf === t.tf ? J.pts.findIndex(p => p.t === this.pin.raw) : -1, key = on ? t.id + '|' + J.pts.length : '';
+    const msg = { fan: 'xr', on, pin }; if (on && (force || key !== this._j3k)){ this._j3k = key; const tfS = this.tfSec(t.tf), px = v => typeof Autopsy !== 'undefined' && Autopsy.px ? Autopsy.px(v) : String(v);
+      msg.labels = J.pts.map(p => { const w = typeof candleWhen === 'function' ? candleWhen(this.realOf(t.sym, p.t, t.tf), tfS) : null, sp = w && w.span ? w.span.split(' – ') : null; return { o: (sp ? sp[0] : w ? w.day : '') + ' · ' + px(p.o), c: (sp ? sp[1] || '' : w ? w.day : '') + ' · ' + px(p.c) }; }); }
+    if (!on) this._j3k = ''; try { fr.contentWindow.postMessage(msg, location.origin); } catch(e){} },
+  j3Hook(){ if (this._j3h || typeof DeepPlus === 'undefined' || !DeepPlus.send3) return; this._j3h = true;
+    const s3 = DeepPlus.send3.bind(DeepPlus); DeepPlus.send3 = (...a) => { const r = s3(...a); try { this.jButton(); this.jSync3(true); } catch(e){} return r; };
+    addEventListener('message', e => { const fr = this.j3(); if (!fr || e.source !== fr.contentWindow || !e.data || e.data.fan !== 'xrPress' || !this.on) return; const r = fr.getBoundingClientRect(), ev = { clientX: r.left + (+e.data.x || 0), clientY: r.top + (+e.data.y || 0) };
+      if (e.data.i >= 0) this.openJourney(e.data.i, ev); else if (this.cardEl && !this.cardEl.hidden) this.close(); }); },
   openJourney(i, e){ const J = DeepPlus.J, p = J && J.pts[i]; if (!p) return; const t = J.t; this.open({ where: 'journey', sym: t.sym, tf: t.tf, raw: p.t, real: this.realOf(t.sym, p.t, t.tf), o: p.o, h: p.h, l: p.l, c: p.c }, e); },
 
   /* ---------- the card ---------- */
