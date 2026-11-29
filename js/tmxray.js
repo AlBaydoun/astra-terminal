@@ -26,15 +26,22 @@ const CandleXray = window.CandleXray = {
     b.addEventListener('click', e => { e.stopPropagation(); this.toggle(); }); try { if (typeof ToolDock !== 'undefined' && ToolDock.apply) ToolDock.apply(); } catch(e){}
     const cv = document.createElement('canvas'); cv.id = 'cxCv'; cv.setAttribute('aria-hidden', 'true'); wrap.appendChild(cv); this.cv = cv;
     /* the chart: hover and press */
-    wrap.addEventListener('pointermove', e => { if (!this.live()) return; const g = ChartPlus.g(); if (!g) return; const r = wrap.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; const i = x >= 0 && x <= g.w && y >= 0 && y <= g.h ? g.I(x) : null; const n = (Chart.raw || []).length; const k = i != null && i >= 0 && i < n ? i : null; if (k !== this.hov){ this.hov = k; this.paint(); } }, { passive: true });
+    wrap.addEventListener('pointermove', e => { if (!this.live()) return; const k = this.chartHit(e); if (k !== this.hov){ this.hov = k; this.paint(); } }, { passive: true });
     wrap.addEventListener('pointerleave', () => { if (this.hov != null){ this.hov = null; this.paint(); } });
     let down = null; wrap.addEventListener('pointerdown', e => { down = this.live() && e.button === 0 ? { x: e.clientX, y: e.clientY } : null; }, true);
-    wrap.addEventListener('pointerup', e => { const d = down; down = null; if (!d || !this.live() || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return; if (this.busyChart(e)) return; if (this.hov != null) this.openChart(this.hov, e); }, true);
+    wrap.addEventListener('pointerup', e => { const d = down; down = null; if (!d || !this.live() || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return; if (this.busyChart(e)) return; const k = this.chartHit(e); if (k != null) this.openChart(k, e); }, true);
     try { Chart.main.timeScale().subscribeVisibleLogicalRangeChange(() => this.paint()); } catch(e){}
     if (typeof Draw !== 'undefined' && !Draw._cxWrap){ Draw._cxWrap = true; const o = Draw.redraw.bind(Draw); Draw.redraw = (...a) => { const r = o(...a); this.paint(); return r; }; }
     addEventListener('resize', () => this.paint()); document.addEventListener('keydown', e => { if (e.key === 'Escape' && this.cardEl && !this.cardEl.hidden) this.close(); });
     this.replay(); this.sync(); return true; },
   live(){ return this.on && this.face() && document.documentElement.dataset.tmroom === 'chart'; },
+  /* the candle under the pointer only when the pointer is ON it: within its body's width and between its high and its low
+     (a few pixels of slack so a thin candle can still be pressed); anywhere else on the chart, lines included, is nothing */
+  onCandle(x, y, cx, cw, yH, yL){ if (!isFinite(cx + yH + yL)) return false; const half = Math.max(3, cw * 0.42), top = Math.min(yH, yL) - 3, bot = Math.max(yH, yL) + 3; return Math.abs(x - cx) <= half && y >= top && y <= bot; },
+  chartHit(e){ const g = typeof ChartPlus !== 'undefined' ? ChartPlus.g() : null, wrap = this.$('mainWrap'); if (!g || !wrap) return null; const r = wrap.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; if (x < 0 || x > g.w || y < 0 || y > g.h) return null;
+    const R = Chart.raw || [], i = g.I(x); if (!(i >= 0 && i < R.length)) return null; const b = R[i], cw = Math.abs(g.X(i + 1) - g.X(i)) || 6; return this.onCandle(x, y, g.X(i), cw, g.Y(b.high), g.Y(b.low)) ? i : null; },
+  replayHit(e){ if (typeof Replay === 'undefined' || !Replay.V || !Replay.g2) return null; const i = Replay.hov; if (i == null) return null; const P = Replay.V.P, g = Replay.g2, cv = e.target, r = cv.getBoundingClientRect(); if (!(P.h[i] > 0)) return null;
+    return this.onCandle(e.clientX - r.left, e.clientY - r.top, g.X(i), g.cw, g.Y(P.h[i]), g.Y(P.l[i])) ? i : null; },
   /* a press that belongs to something else: a drawing tool, the pen, a position line or a panel */
   busyChart(e){ if (typeof Draw !== 'undefined' && Draw.tool) return true; if (ChartPlus.mode) return true; if (e.target.closest && e.target.closest('#posPanel, #posConfirm, #tpPad, #cxCard, .bcnLayer .bcnCore, button, input, select, a')) return true;
     try { const cv = this.$('drawLayer'), r = cv.getBoundingClientRect(); if (typeof PosLines !== 'undefined' && PosLines.hit(e.clientX - r.left, e.clientY - r.top)) return true; } catch(x){} return false; },
@@ -72,7 +79,7 @@ const CandleXray = window.CandleXray = {
     const ps = Replay.paintStage.bind(Replay); Replay.paintStage = (...a) => { const r = ps(...a); try { this.rpButton(); } catch(e){} return r; };
     const dr = Replay.draw.bind(Replay); Replay.draw = (...a) => { const r = dr(...a); try { this.rpPaint(); } catch(e){} return r; };
     let down = null; document.addEventListener('pointerdown', e => { down = this.on && e.button === 0 && e.target.id === 'rpCv' ? { x: e.clientX, y: e.clientY } : null; }, true);
-    document.addEventListener('pointerup', e => { const d = down; down = null; if (!d || !this.on || e.target.id !== 'rpCv' || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4 || e.altKey) return; const tl = Replay.tool; if (tl && tl !== 'pan') return; if (Replay.hov != null) this.openReplay(Replay.hov, e); }, true); },
+    document.addEventListener('pointerup', e => { const d = down; down = null; if (!d || !this.on || e.target.id !== 'rpCv' || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4 || e.altKey) return; const tl = Replay.tool; if (tl && tl !== 'pan') return; const k = this.replayHit(e); if (k != null) this.openReplay(k, e); }, true); },
   rpButton(){ const grp = document.querySelector('#rpStage .rpTbG.draw'); if (!grp || this.$('rpXrayBtn')) { this.sync(); return; } const b = document.createElement('button'); b.type = 'button'; b.id = 'rpXrayBtn'; b.className = 'rpTbIco'; b.innerHTML = this.ICON; b.title = 'Candle X-ray: point at a candle to see where it opened and closed; press it to look inside'; b.setAttribute('aria-label', 'Candle X-ray');
     grp.appendChild(b); b.addEventListener('click', e => { e.stopPropagation(); this.toggle(); }); this.sync(); },
   rpPaint(){ const host = this.$('rpCv'); if (!host) return; const box = host.parentElement; let cv = this.$('cxRp'); if (!cv){ cv = document.createElement('canvas'); cv.id = 'cxRp'; cv.className = 'cxRp'; cv.setAttribute('aria-hidden', 'true'); box.appendChild(cv); }
