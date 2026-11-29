@@ -68,7 +68,7 @@ const ChartFan = window.ChartFan = {
     if (box) box.hidden = !on; this.sync(); if (on) this.send3(); },
   send3(){ const fr = this.$('fan3Frame'); if (!this.d3 || !fr || !this._ok3 || !fr.contentWindow) return; const R = Chart.raw || [], n = R.length; if (n < 10) return; const N = Math.min(160, n), a = n - N, tr = this.trade(n), sym = typeof STORE !== 'undefined' ? STORE.symbol : '', tf = typeof STORE !== 'undefined' ? STORE.tf : '';
     const key = [sym, tf, n, R[n - 1].time, tr ? tr.entry + '|' + tr.sl + '|' + tr.tp : ''].join('|'); if (key === this._k3) return; const same = this._k3 && this._k3.split('|').slice(0, 2).join('|') === sym + '|' + tf; this._k3 = key;
-    const iE = tr && tr.iE >= a ? tr.iE - a : 0, d = { id: key, sym: String(sym).replace(/\.(s|m|std)$/i, ''), tf, dir: tr ? tr.dir : 1, entry: tr ? tr.entry : R[a].close, exit: R[n - 1].close, sl: tr ? tr.sl : null, tp: tr ? tr.tp : null, iE, iX: N - 1, bars: R.slice(a).map(x => [x.time, x.open, x.high, x.low, x.close]), cur: N - 1,
+    const iE = tr && tr.iE >= a ? tr.iE - a : 0, d = { id: key, sym: String(sym).replace(/\.(s|m|std)$/i, ''), tf, dir: tr ? tr.dir : 1, entry: tr ? tr.entry : R[a].close, exit: R[n - 1].close, sl: tr ? tr.sl : null, tp: tr ? tr.tp : null, iE, iX: N - 1, bars: R.slice(a).map(x => [wallSec(x.rawTime != null ? x.rawTime : x.time - TZ_OFF, sym, tfSeconds(tf)), x.open, x.high, x.low, x.close]), cur: N - 1,
       labels: tr ? {} : { entry: 'START', step: 'CANDLE', left: 'THE LAST CANDLE' } };
     const s = this.$('fan3Sub'); if (s) s.textContent = d.sym + ' · ' + tf + ' · the last ' + N + ' candles' + (tr ? ' · the open trade on it' : '');
     try { fr.contentWindow.postMessage({ fan: 'data', d }, location.origin); } catch(e){} if (!same){} },

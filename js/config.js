@@ -37,6 +37,11 @@ function candleWhen(epochSec, tfSec){
    Daily and weekly candles are left alone: they are the broker's calendar days, and only their date is shown. */
 function realStart(sym, stamp, tfSec){ if (tfSec >= 86400) return stamp; try { if (typeof Autopsy !== 'undefined' && Autopsy.shift) return stamp - (Autopsy.shift(sym, stamp) || 0); } catch(e){} return stamp; }
 
+/* a candle's start, as stamped (the broker's clock for MT5, real UTC otherwise), moved to your wall clock and kept as
+   seconds that read correctly in UTC: for pictures that print times in UTC, like the 3D scene. Daily and weekly
+   candles are the broker's calendar days and stay as they are. */
+function wallSec(sec, sym, tfSec){ if (!Number.isFinite(sec) || tfSec >= 86400) return sec; const r = sym ? realStart(sym, sec, tfSec) : sec; return r - new Date(r * 1000).getTimezoneOffset() * 60; }
+
 /* the time axis and the crosshair's time label in your own clock, for a chart showing symOf() at tfOf().
    The chart stamps candles with realStart's input + TZ_OFF and prints that as UTC; for MT5 that is the broker's
    clock, so the label is moved back by the broker's offset. Dates on the axis (day, month, year marks) stay as they were. */

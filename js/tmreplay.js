@@ -242,7 +242,7 @@ const Replay = {
   studio(){ if (this._Rk !== this.cur){ this._Rk = this.cur; try { this._R = Studio.analyse(this.bars.slice(0, Math.min(this.bars.length, this.cur + 2)), { look: 140 }); } catch(e){ this._R = null; } } return this._R; },
   draw(){ if (!this.V || !this.host || this.host.offsetParent === null) return; this.sync(); if (this.d3){ this.draw3d(); if (typeof Beacon !== 'undefined') Beacon.clear(this.$('rpCv') && this.$('rpCv').parentElement); } else this.draw2d(); this.hud(); },
   draw3d(){ const cv = this.$('rp3d'); if (!cv || typeof Tm3D === 'undefined') return; const { t, P, iE, iX } = this.V, bars = [];
-    if (typeof Fantasy !== 'undefined'){ const box = cv.parentElement; if (Fantasy.on){ cv.style.visibility = 'hidden'; const rows = []; for (let i = this.a; i <= this.b; i++) rows.push([P.t[i], P.o[i], P.h[i], P.l[i], P.c[i]]);
+    if (typeof Fantasy !== 'undefined'){ const box = cv.parentElement; if (Fantasy.on){ cv.style.visibility = 'hidden'; const rows = []; for (let i = this.a; i <= this.b; i++) rows.push([wallSec(P.t[i], t.sym, tfSeconds(t.tf)), P.o[i], P.h[i], P.l[i], P.c[i]]);
         Fantasy.show3d(box, { id: t.id, sym: this.sym(t.sym), tf: t.tf, a: this.a, b: this.b, cur: this.cur - this.a, dir: t.dir, entry: t.entry, exit: t.exit, sl: t.sl || null, tp: t.tp || null, iE: iE - this.a, iX: iX - this.a, bars: rows }); return; } Fantasy.hide3d(box); cv.style.visibility = ''; } for (let i = this.a; i <= this.b; i++) bars.push({ o: P.o[i], h: P.h[i], l: P.l[i], c: P.c[i], v: P.v[i] });
     Tm3D.candles(cv, { bars, cur: this.cur - this.a, lo: this.lo, hi: this.hi, entry: t.entry, sl: t.sl, tp: t.tp, exit: t.exit, iE: iE - this.a, iX: iX - this.a, dir: t.dir, win: t.pnl > 0 }); },
   draw2d(){
