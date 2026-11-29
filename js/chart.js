@@ -1321,7 +1321,7 @@ const Chart = {
     const c = this.raw[this.replay.idx];
     if (!c) return;
     document.getElementById('rpPos').textContent =
-      new Date(c.rawTime * 1000).toLocaleString() + '  ·  bar ' + (this.replay.idx + 1) + '/' + this.raw.length;
+      ((w => w ? w.full : new Date(c.rawTime * 1000).toLocaleString())(candleWhen(realStart(STORE.symbol, c.rawTime, tfSeconds(STORE.tf)), tfSeconds(STORE.tf)))) + '  ·  bar ' + (this.replay.idx + 1) + '/' + this.raw.length;
     document.getElementById('rpPlay').textContent = this.replay.playing ? '⏸' : '▶';
   },
 

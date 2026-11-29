@@ -120,9 +120,9 @@ const ChartPlus = window.ChartPlus = {
   ccy(){ try { return (Feed.account && Feed.account.currency) || 'USD'; } catch(e){ return 'USD'; } },
   px(v){ if (v == null || !isFinite(v)) return '–'; const a = Math.abs(v); return v.toFixed(a >= 1000 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : 5); },
   dur(s){ s = Math.abs(s); return s < 3600 ? Math.round(s / 60) + ' min' : s < 86400 ? (s / 3600).toFixed(s < 36000 ? 1 : 0) + ' h' : (s / 86400).toFixed(1) + ' d'; },
-  /* the candles' own clock, as the chart shows it */
-  date(t, full){ const d = new Date((t + (typeof TZ_OFF !== 'undefined' ? TZ_OFF : 0)) * 1000), p = n => String(n).padStart(2, '0'), D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()], M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()];
-    return (full ? D + ' ' : '') + d.getUTCDate() + ' ' + M + (full ? ' ' + d.getUTCFullYear() : '') + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()); },
+  /* a candle's stamp in your clock (MT5 candles carry the broker's clock); daily and weekly candles show their date */
+  date(t, full){ const s = typeof tfSeconds === 'function' ? tfSeconds(STORE.tf) : 0, w = typeof wallSec === 'function' ? wallSec(t, STORE.symbol, s) : t + (typeof TZ_OFF !== 'undefined' ? TZ_OFF : 0), d = new Date(w * 1000), p = n => String(n).padStart(2, '0'), D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()], M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()];
+    return (full ? D + ' ' : '') + d.getUTCDate() + ' ' + M + (full ? ' ' + d.getUTCFullYear() : '') + (s >= 86400 ? '' : ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes())); },
   sg(v, d, suf){ return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + (suf || ''); },
   money(v){ return (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: Math.abs(v) < 100 ? 2 : 0, maximumFractionDigits: Math.abs(v) < 100 ? 2 : 0 }); },
 

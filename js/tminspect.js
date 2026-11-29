@@ -29,8 +29,9 @@ const Inspect = {
   px(p){ const a = Math.abs(p), d = a >= 1000 ? 1 : a >= 100 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : 5; return Number(p).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); },
   sg(v, d = 2, u = ''){ if (v == null || !isFinite(v)) return '–'; return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) + u; },
   base(s){ return String(s || '').replace(/\.(s|m|std)$/i, ''); },
-  shift(raw){ if (this.clock === 'broker') return 0; try { return typeof Autopsy !== 'undefined' ? Autopsy.shift(this.sym, raw) : 0; } catch(e){ return 0; } },
-  date(raw, full){ const d = new Date((raw - this.shift(raw)) * 1000), z = n => String(n).padStart(2, '0'); const day = (this.clock === 'broker' ? [d.getUTCDate(), d.getUTCMonth(), d.getUTCFullYear(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCDay()] : [d.getDate(), d.getMonth(), d.getFullYear(), d.getHours(), d.getMinutes(), d.getDay()]);
+  bk(){ return this.clock === 'broker' || (typeof tfSeconds === 'function' && tfSeconds(this.tf) >= 86400); },
+  shift(raw){ if (this.bk()) return 0; try { return typeof Autopsy !== 'undefined' ? Autopsy.shift(this.sym, raw) : 0; } catch(e){ return 0; } },
+  date(raw, full){ const d = new Date((raw - this.shift(raw)) * 1000), z = n => String(n).padStart(2, '0'); const day = (this.bk() ? [d.getUTCDate(), d.getUTCMonth(), d.getUTCFullYear(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCDay()] : [d.getDate(), d.getMonth(), d.getFullYear(), d.getHours(), d.getMinutes(), d.getDay()]);
     const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], W = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     return (full ? W[day[5]] + ' ' : '') + day[0] + ' ' + M[day[1]] + (full || day[2] !== new Date().getFullYear() ? ' ' + day[2] : '') + ' ' + z(day[3]) + ':' + z(day[4]); },
   dur(sec){ sec = Math.abs(sec); const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.round(sec % 3600 / 60); return ((d ? d + 'd ' : '') + (h || d ? h + 'h ' : '') + (d ? '' : m + 'm')).trim(); },
@@ -119,9 +120,9 @@ const Inspect = {
     cv.addEventListener('contextmenu', e => { const p = this.at(e), g = this.dg(), h = p && g ? Draws.hit(g, this.dkey(), p.x, p.y) : null; if (!h) return; e.preventDefault(); Draws.remove(this.dkey(), h.id); this.paintRail(); this.draw(); });
     const map = this.$('inMap'); map.addEventListener('mousedown', e => { const r = map.getBoundingClientRect(), n2 = this.bars.length, k = Math.round((e.clientX - r.left) / r.width * (n2 - 1)), span = this.b - this.a; this.mapDrag = { x: e.clientX, a: this.a, inside: k >= this.a && k <= this.b }; if (!this.mapDrag.inside){ this.a = k - Math.round(span / 2); this.b = this.a + span; this.clamp(); this.draw(); this.mapDrag.a = this.a; } });
   },
-  iso(raw){ const d = new Date((raw - this.shift(raw)) * 1000), z = n => String(n).padStart(2, '0'); return this.clock === 'broker' ? d.getUTCFullYear() + '-' + z(d.getUTCMonth() + 1) + '-' + z(d.getUTCDate()) + 'T' + z(d.getUTCHours()) + ':' + z(d.getUTCMinutes()) : d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes()); },
+  iso(raw){ const d = new Date((raw - this.shift(raw)) * 1000), z = n => String(n).padStart(2, '0'); return this.bk() ? d.getUTCFullYear() + '-' + z(d.getUTCMonth() + 1) + '-' + z(d.getUTCDate()) + 'T' + z(d.getUTCHours()) + ':' + z(d.getUTCMinutes()) : d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes()); },
   /* a typed date and time → the candle that holds it */
-  jumpTo(v){ if (!v || !this.bars.length) return; const ms = this.clock === 'broker' ? Date.parse(v + ':00Z') : new Date(v).getTime(); if (!isFinite(ms)) return; let raw = ms / 1000; raw += this.clock === 'broker' ? 0 : this.shift(raw);
+  jumpTo(v){ if (!v || !this.bars.length) return; const ms = this.bk() ? Date.parse(v + ':00Z') : new Date(v).getTime(); if (!isFinite(ms)) return; let raw = ms / 1000; raw += this.bk() ? 0 : this.shift(raw);
     if (raw < this.bars[0].t){ this.note = 'That date is before the loaded history; press “Load older history”.'; } this.centre(raw); this.flash = this.idx(raw); this.paintStage(); this.draw(); },
   sess(k){ if (!this.bars.length) return; const B = this.bars, ref = this.hov != null ? this.hov : Math.round((this.a + this.b) / 2), t = B[ref].t - this.shift(B[ref].t), d = new Date(t * 1000);
     const utc = (h) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h) / 1000, map = { open: utc(0), asia: utc(0), london: utc(7), ny: utc(13) }; let target = map[k];
