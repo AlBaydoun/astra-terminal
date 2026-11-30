@@ -8,7 +8,7 @@
 const SelAll = window.SelAll = {
   SEL: '#tmLayersHead .tmLGroup, .autoSrPanel, .srLook, .jmLfGrid',
   boxes(g){ return [...g.querySelectorAll('input[type="checkbox"]')].filter(x => !x.disabled && x.closest(this.SEL) === g); },
-  head(g){ const f = g.firstElementChild; return f && /^(B|H3|H4|H5|LEGEND|STRONG)$/.test(f.tagName) ? f : null; },
+  head(g){ const f = g.firstElementChild; return f && (/^(B|H3|H4|H5|LEGEND|STRONG)$/.test(f.tagName) || f.classList.contains('pzHead')) ? f : null; },
   scan(){ document.querySelectorAll(this.SEL).forEach(g => { if (g.querySelector(':scope > .saBar') || this.boxes(g).length < 2) return;
       const bar = document.createElement('div'); bar.className = 'saBar'; bar.innerHTML = '<button type="button" data-sa="1" title="Switch every item of this part on">Select all</button><button type="button" data-sa="0" title="Switch every item of this part off">Deselect all</button>';
       const h = this.head(g); if (h) h.after(bar); else g.prepend(bar); }); },
