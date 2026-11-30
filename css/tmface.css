@@ -2554,6 +2554,18 @@ html[data-face="tm"] .skPick.skFlash { animation: skFlash 1.3s cubic-bezier(.2,.
 @media (prefers-reduced-motion: reduce){ html[data-face="tm"] .skPick.skFlash { animation: none; } }
 .tmiChip.cxChip { display: inline-flex; align-items: center; gap: 5px; } .tmiChip.cxChip svg { width: 13px; height: 13px; }
 
+/* ---------- Layers cards: each overlay's own settings as switches (js/tmlayerchips.js) ---------- */
+.lcCard .tsMeta { justify-content: flex-start; gap: 6px; }
+.lcSets { display: flex; flex-wrap: wrap; gap: 4px; margin: 1px 0 2px; }
+.lcCard .tsMeta { min-width: 0; overflow: hidden; } .lcSets { min-width: 0; }
+.lcSet { display: inline-block; max-width: 100%; height: 19px; line-height: 17px; padding: 0 7px 0 5px; border-radius: 999px; border: 1px solid rgba(126,156,224,.22); background: rgba(255,255,255,.025); color: #8FA3C8; font: 600 9.5px Inter, sans-serif; letter-spacing: .01em; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: top; transition: background .15s, border-color .15s, color .15s; }
+.lcSet::before { content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 4px 1px 0; vertical-align: middle; border-radius: 50%; background: rgba(143,163,200,.35); transition: background .15s, box-shadow .15s; }
+.lcSet:hover { border-color: rgba(79,216,247,.5); color: #E6EEFF; }
+.lcSet.on { background: rgba(79,216,247,.14); border-color: rgba(79,216,247,.6); color: #E6F9FF; }
+.lcSet.on::before { background: #4FD8F7; box-shadow: 0 0 6px #4FD8F7; }
+.lcSet.idle { opacity: .62; } .lcSet.idle.on::before { box-shadow: none; }
+.lcSet:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 1px; }
+
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @media (max-height: 940px) { #tmDock button { min-height: 44px; gap: 2px; padding: 4px 2px; } #tmDock button svg { width: 19px; height: 19px; } #tmDock .tmLogo { width: 40px; height: 40px; margin-bottom: 4px; } }

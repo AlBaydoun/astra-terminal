@@ -32,7 +32,7 @@ const ChartBg = window.ChartBg = {
     for (const [k, , css] of this.LIST) if (css && !ChartPatterns.BGS[k]) ChartPatterns.BGS[k] = css;
     try { ChartPatterns.applyBg(); } catch(e){}
     /* the settings are drawn when ⚙ is pressed: the gallery takes the Background menu's place each time */
-    const panel = ChartPatterns.panel.bind(ChartPatterns); ChartPatterns.panel = (...a) => { const r = panel(...a); try { this.mount(); } catch(e){ console.warn('chart backgrounds', e); } return r; };
+    const src = String(ChartPatterns.panel), panel = ChartPatterns.panel.bind(ChartPatterns); ChartPatterns.panel = (...a) => { const r = panel(...a); try { this.mount(); } catch(e){ console.warn('chart backgrounds', e); } return r; }; ChartPatterns.panel._src = src;
     return true; },
   css(k){ if (k === 'custom'){ const C = ChartPatterns.cfg(); return 'linear-gradient(180deg, ' + C.bgTop + ' 0%, ' + C.bgBottom + ' 100%)'; } return (ChartPatterns.BGS[k] || '') || 'linear-gradient(180deg, #0B1324, #070D18)'; },
   /* a little chart on each thumbnail: candles and a line, the same on all so the background is what you compare */
