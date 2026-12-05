@@ -2706,6 +2706,42 @@ html[data-face="tm"] .lmTbl i.up { color: #3ddc97; font-style: normal; }
 html[data-face="tm"] .lmTbl i.dn { color: #ff6b7a; font-style: normal; }
 html[data-face="tm"] .lmTbl small { color: var(--tx3, #8a93a3); }
 
+/* Binance TESTNET ticket (js/tmbntest.js) */
+html[data-face="tm"] .bntBadge, .bntBadge { display: inline-block; font: 800 9px/1 var(--mono, ui-monospace, monospace); font-style: normal; letter-spacing: .08em; padding: 3px 5px; border-radius: 4px; color: #1b1404; background: repeating-linear-gradient(135deg, #f0b90b 0 6px, #ffd96a 6px 12px); }
+.bntPanel { width: 580px; max-width: calc(100vw - 16px); }
+.bntPanel > b::after { content: 'TESTNET'; margin-left: 8px; font: 800 9px/1 var(--mono, ui-monospace, monospace); letter-spacing: .08em; padding: 3px 5px; border-radius: 4px; color: #1b1404; background: repeating-linear-gradient(135deg, #f0b90b 0 6px, #ffd96a 6px 12px); vertical-align: 2px; }
+.bntBody { display: grid; gap: 10px; font-size: 12px; }
+.bntBody label { display: grid; gap: 3px; }
+.bntBody label > span { font-size: 10.5px; color: var(--tx3, #8a93a3); text-transform: uppercase; letter-spacing: .04em; }
+.bntBody input { padding: 7px 9px; border-radius: 7px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.3); color: inherit; font: inherit; font-size: 13px; min-width: 0; }
+.bntBody input:focus-visible { outline: 2px solid #f0b90b; outline-offset: 1px; }
+.bntCode { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+.bntCode input { width: 150px; letter-spacing: .3em; font-family: var(--mono, ui-monospace, monospace); }
+.bntCode small, .bntNote { color: var(--tx3, #8a93a3); font-size: 11px; margin: 0; }
+.bntRow { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 8px; }
+.bntLv { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.04); margin-top: 8px; }
+.bntLv .dn b { color: #ff6b7a; } .bntLv .up b { color: #3ddc97; }
+.bntGo { display: flex; align-items: end; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.bntGo label { flex: 1; min-width: 160px; }
+.bntBuy { all: unset; cursor: pointer; padding: 10px 16px; border-radius: 9px; font-weight: 800; letter-spacing: .02em; color: #06150d; background: linear-gradient(180deg, #4ee3a3, #22b673); box-shadow: inset 0 -2px 0 rgba(0,0,0,.25); }
+.bntBuy:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.bntBuy[disabled] { cursor: not-allowed; opacity: .4; filter: grayscale(.6); }
+.bntLast { padding: 9px 11px; border-radius: 8px; margin-top: 8px; line-height: 1.5; }
+.bntLast.ok { background: rgba(61,220,151,.1); border: 1px solid rgba(61,220,151,.35); }
+.bntLast.warn { background: rgba(240,185,11,.1); border: 1px solid rgba(240,185,11,.5); }
+.bntLast.bad, .bntBad { background: rgba(255,90,110,.1); border: 1px solid rgba(255,90,110,.45); padding: 9px 11px; border-radius: 8px; margin: 0; }
+.bntWarn { margin: 0; padding: 8px 10px; border-radius: 8px; color: #f3dca0; background: rgba(240,185,11,.08); border: 1px dashed rgba(240,185,11,.45); }
+.bntBadT { color: #ff9a9a; }
+.bntHold h4 { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 12.5px; }
+.bntHold h4 small { color: var(--tx2, #b9c0cc); font-weight: 400; }
+.bntHold h4 .crBtn { margin-left: auto; }
+.bntClose { all: unset; cursor: pointer; padding: 4px 9px; border-radius: 6px; font-size: 11px; border: 1px solid rgba(255,107,122,.5); color: #ffb3bb; }
+.bntClose.armed { background: #c2304a; color: #fff; border-color: #c2304a; font-weight: 700; }
+.bntClose[disabled] { opacity: .4; cursor: not-allowed; }
+.bntClose:focus-visible { outline: 2px solid #fff; }
+.bntFoot { display: flex; gap: 8px; flex-wrap: wrap; }
+.bntSet { border-color: rgba(240,185,11,.5); }
+
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @media (max-height: 940px) { #tmDock button { min-height: 44px; gap: 2px; padding: 4px 2px; } #tmDock button svg { width: 19px; height: 19px; } #tmDock .tmLogo { width: 40px; height: 40px; margin-bottom: 4px; } }
