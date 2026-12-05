@@ -2757,6 +2757,23 @@ html[data-face="tm"] .bntBadge, .bntBadge { display: inline-block; font: 800 9px
 .bnbLog li.fail { border-left-color: #ff6b7a; }
 
 
+/* Binance LIVE (real money): the ticket and its Settings box (js/tmbnlive.js); the Live map's in-force switch */
+.bnlPanel > b::after { content: 'LIVE · REAL MONEY'; background: repeating-linear-gradient(135deg, #e0314f 0 6px, #ff5d75 6px 12px); color: #fff; }
+.bnlPanel { box-shadow: 0 0 0 1px rgba(255,80,110,.55), 0 18px 50px rgba(0,0,0,.55); }
+.bnlPanel .bntBody input:focus-visible { outline-color: #ff5d75; }
+.bnlReal { margin: 0; padding: 7px 10px; border-radius: 8px; font-weight: 800; letter-spacing: .05em; font-size: 11px; color: #fff; background: linear-gradient(90deg, rgba(224,49,79,.85), rgba(224,49,79,.25)); }
+.bnlRisk, .bnlDay { margin: 6px 0 0; color: var(--tx2, #b9c0cc); font-size: 11.5px; }
+.bnlDay .up, .bnlPanel td.up { color: #3ddc97; } .bnlDay .dn, .bnlPanel td.dn { color: #ff6b7a; }
+.bnlBuy { background: linear-gradient(180deg, #ff6b81, #d42d4b); color: #fff; }
+.bnlBadge, html[data-face="tm"] .bnlBadge { display: inline-block; font: 800 9px/1 var(--mono, ui-monospace, monospace); font-style: normal; letter-spacing: .08em; padding: 3px 5px; border-radius: 4px; color: #fff; background: repeating-linear-gradient(135deg, #e0314f 0 6px, #ff5d75 6px 12px); }
+.bnlSet { border-color: rgba(255,80,110,.55); }
+.crLink { all: unset; cursor: pointer; color: #7fb2ff; text-decoration: underline; }
+.crLink:focus-visible { outline: 2px solid #7fb2ff; }
+html[data-face="tm"] .lmForce { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+html[data-face="tm"] .lmForce > p { flex: 1; min-width: 260px; }
+html[data-face="tm"] .lmForce.on > p { margin: 0; padding: 10px 12px; border-radius: 9px; font-size: 12px; line-height: 1.5; color: #ffd0d8; background: rgba(224,49,79,.1); border: 1px solid rgba(255,80,110,.5); }
+html[data-face="tm"] .lmForce .lmArm { background: #c2304a !important; color: #fff !important; border-color: #c2304a !important; }
+
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @media (max-height: 940px) { #tmDock button { min-height: 44px; gap: 2px; padding: 4px 2px; } #tmDock button svg { width: 19px; height: 19px; } #tmDock .tmLogo { width: 40px; height: 40px; margin-bottom: 4px; } }

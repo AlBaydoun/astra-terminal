@@ -51,7 +51,7 @@ const BnBots = window.BnBots = {
       const res = await T.post('/order', { code: T.code, symbol: r.target, side: 'BUY', usdt: this.usdt, stop: rd(px * (1 - stopPct)), target: rd(px * (1 + tgtPct)), tag: String(L.id).replace(/[^A-Za-z0-9_]/g, '').slice(0, 12) });
       const was = this.pos.get(key); this.pos.set(key, { sym: r.target, qty: res.protectedQty || res.qty, listId: res.protected ? res.orderListId : null, paper: pos.sym, at: Date.now(), closeAfter: !!(was && was.closeAfter) });
       this.note(res.protected ? 'buy' : 'warn', 'BOUGHT ' + T.num(res.qty) + ' ' + base + ' on the testnet for ' + T.num(res.spent) + ' USDT' + (res.protected ? ' · stop ' + T.num(res.stop) + ' · target ' + T.num(res.target) : ' · NOT protected: ' + (res.protectWhy || '')), pos.sym);
-    } catch(e){ this.pos.delete(key); this.note('fail', base + ': not placed. ' + (e.message || e), pos.sym); if (e.code === 'bad_code' || e.code === 'locked'){ this.stop('the link refused the session code'); T.poll(); } }
+    } catch(e){ this.pos.delete(key); this.note('fail', base + ': not placed. ' + (e.message || e), pos.sym); if (e.code === 'bad_code' || e.code === 'locked'){ this.stop('the link refused the session code'); T.refused(e); } }
     const now = this.pos.get(key); if (now && now.closeAfter){ now.closeAfter = false; await this.closed(L, pos, 'it closed while being placed'); }
     T.load().then(() => T.paintHold()); },
 

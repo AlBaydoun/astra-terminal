@@ -1,14 +1,16 @@
 /* ASTRA · Binance TESTNET ticket (step 4 of adding Binance). Play money on Binance's test exchange.
    It talks to the testnet link on this PC (START-BINANCE-TESTNET.bat, http://127.0.0.1:8646), which can
    only reach testnet.binance.vision. You place every order yourself, with three gates:
-     1. the session code the link prints in its window (kept in this page's memory only),
+     1. the session code the link prints in its window (remembered on this PC under CODE_KEY, tied to that
+        run of the link: a restarted link has a new code, so the old one is dropped; never synced),
      2. the link's own checks: spot BUY only, a stop below and a target above, a ceiling per order.
    Right after a buy, the link protects it with one OCO sell (target + stop). "Close" sells what you hold
    of that coin at market after cancelling its open orders, and needs two presses.
-   No bot places anything here (that is step 5). Nothing is saved: no storage key. */
+   CODE_KEY has no astra_ prefix on purpose: js/sync.js only copies astra_* keys, so the code stays on this PC. */
 'use strict';
 const BnTestnet = window.BnTestnet = {
   URL: 'http://127.0.0.1:8646',
+  CODE_KEY: 'tmBnTestnetCode',
   h: null, bal: null, ord: null, code: '', last: null, busy: false, arm: '', rule: null,
   mine: new Map(),      // pair -> [{ qty, listId }] (one per buy): what THIS ticket bought, so Close sells only that (memory only)
   f: { sym: '', usdt: 20, stop: 2, target: 3 },
@@ -20,8 +22,16 @@ const BnTestnet = window.BnTestnet = {
 
   /* ---------- status ---------- */
   async poll(again){ try { this.h = await this.get('/health' + (again ? '?recheck=1' : '')); } catch(e){ this.h = null; }
+    this.recall();
     if (this.h && this.h.linked && this.panel()){ await this.load(); } this.paint(); this.repaintSettings(); },
   async load(){ try { this.bal = await this.get('/balances'); } catch(e){ this.bal = null; } try { this.ord = await this.get('/orders'); } catch(e){ this.ord = null; } },
+  /* the code is remembered per run of the link (its start time + process id) */
+  run(){ const h = this.h; return h && h.startedAt ? h.startedAt + ':' + (h.pid || 0) : ''; },
+  recall(){ const run = this.run(); if (!run) return; let s = null; try { s = JSON.parse(localStorage.getItem(this.CODE_KEY) || 'null'); } catch(e){}
+    if (!s) return; if (s.run !== run || this.h.locked){ this.forget(); return; } if (!this.code && /^\d{6}$/.test(s.code || '')) this.code = s.code; },
+  remember(){ const run = this.run(); if (!run || this.code.length !== 6) return; try { localStorage.setItem(this.CODE_KEY, JSON.stringify({ code: this.code, run })); } catch(e){} },
+  forget(){ try { localStorage.removeItem(this.CODE_KEY); } catch(e){} },
+  refused(e){ if (e.code === 'bad_code' || e.code === 'locked'){ this.forget(); this.code = ''; this.poll(); } },
   sig(){ const h = this.h; return JSON.stringify([!!h, h && h.linked, h && h.locked, h && h.maxUsdt, h && h.message]); },
   repaintSettings(){ try { if (typeof BinanceLink !== 'undefined') BinanceLink.repaintSettings(); } catch(e){} },
 
@@ -49,7 +59,7 @@ const BnTestnet = window.BnTestnet = {
     if (!h){ b.innerHTML = '<p class="bntWarn">The testnet link is not running.</p>' + steps + '<div class="bntFoot"><button type="button" class="crBtn" data-bt="recheck">Check again</button><button type="button" class="crBtn" data-bt="site">Open testnet.binance.vision ↗</button></div>'; return; }
     if (!h.linked){ b.innerHTML = '<p class="bntWarn">The testnet link is running, but no key works yet: ' + E(h.message || '') + '</p>' + steps + '<div class="bntFoot"><button type="button" class="crBtn" data-bt="recheck">Check again</button></div>'; return; }
     let html = (h.stand_in ? '<p class="bntWarn">Connected to a STAND-IN exchange on this PC (tests).</p>' : '') + (h.locked ? '<p class="bntBad"><b>Trading is locked</b> after 5 wrong session codes. Close the testnet window and start it again for a new code.</p>' : '') +
-      '<div class="bntCode"><label><span>Session code</span><input type="password" inputmode="numeric" autocomplete="off" maxlength="6" data-bf="code" value="' + E(this.code) + '" placeholder="6 digits from the window"></label><small>Kept only in this page’s memory; gone when you reload. Ceiling: ' + this.num(h.maxUsdt) + ' USDT per order.</small></div>' +
+      '<div class="bntCode"><label><span>Session code</span><input type="password" inputmode="numeric" autocomplete="off" maxlength="6" data-bf="code" value="' + E(this.code) + '" placeholder="6 digits from the window"></label><small>Remembered on this PC until the testnet window closes; a new window means a new code. Ceiling: ' + this.num(h.maxUsdt) + ' USDT per order.</small></div>' +
       '<div class="bntTicket"></div><div class="bntHold"></div><div class="bntBot"></div>';
     b.innerHTML = html; this.paintTicket(); this.paintHold(); if (typeof BnBots !== 'undefined') BnBots.paint(); },
   paintTicket(){ const p = this.panel(), el = p && p.querySelector('.bntTicket'); if (!el) return; const E = s => this.esc(s), f = this.f, L = this.levels(), c = this.coin(f.sym), h = this.h || {};
@@ -70,7 +80,7 @@ const BnTestnet = window.BnTestnet = {
     if (ord.length) h += '<h4>Open orders</h4><table class="bnTbl"><thead><tr><th>Pair</th><th>Type</th><th>Price</th><th>Stop</th><th>Qty</th></tr></thead><tbody>' + ord.map(o => '<tr><td>' + E(o.symbol) + '</td><td>' + E(o.type === 'LIMIT_MAKER' ? 'target' : o.type === 'STOP_LOSS_LIMIT' ? 'stop' : o.type) + '</td><td>' + this.num(+o.price) + '</td><td>' + (+o.stopPrice > 0 ? this.num(+o.stopPrice) : '—') + '</td><td>' + this.num(+o.origQty) + '</td></tr>').join('') + '</tbody></table>';
     el.innerHTML = h; },
   input(e){ const t = e.target, k = t.dataset && t.dataset.bf; if (!k) return;
-    if (k === 'code'){ this.code = t.value.replace(/\D/g, '').slice(0, 6); if (t.value !== this.code) t.value = this.code; return this.refreshButton(); }
+    if (k === 'code'){ this.code = t.value.replace(/\D/g, '').slice(0, 6); if (t.value !== this.code) t.value = this.code; if (this.code.length === 6) this.remember(); else if (!this.code) this.forget(); return this.refreshButton(); }
     if (k === 'sym'){ this.f.sym = t.value.trim().toUpperCase(); this.rule = null; clearTimeout(this._rt); this._rt = setTimeout(() => this.loadRule(), 400); return this.keepFocus(t, () => this.paintTicket()); }
     const v = parseFloat(t.value); this.f[k] = Number.isFinite(v) && v > 0 ? v : 0; this.keepFocus(t, () => this.paintTicket()); },
   keepFocus(t, fn){ const k = t.dataset.bf, pos = t.selectionStart; fn(); const n = this.panel() && this.panel().querySelector('[data-bf="' + k + '"]'); if (n){ n.focus(); try { if (pos != null) n.setSelectionRange(pos, pos); } catch(e){} } },
@@ -89,25 +99,25 @@ const BnTestnet = window.BnTestnet = {
       this.mine.set(r.symbol, (this.mine.get(r.symbol) || []).concat([{ qty: r.protectedQty || r.qty, listId: r.protected ? r.orderListId : null }]));
       this.say(true, '<b>Bought ' + this.num(r.qty) + ' ' + this.esc(c) + '</b> for ' + this.num(r.spent) + ' USDT (average ' + this.num(r.avgPrice) + ').' + (r.protected ? ' Protected: stop ' + this.num(r.stop) + ', target ' + this.num(r.target) + '.' : ' <b>NOT protected:</b> ' + this.esc(r.protectWhy || '')), !r.protected);
       if (typeof toast === 'function') toast('TESTNET: bought ' + c + (r.protected ? ' with stop and target' : ', but without its stop'), r.protected ? 'ok' : 'warn');
-    } catch(e){ this.say(false, '<b>Not placed.</b> ' + this.esc(e.message)); if (e.code === 'bad_code' || e.code === 'locked') this.poll(); }
+    } catch(e){ this.say(false, '<b>Not placed.</b> ' + this.esc(e.message)); this.refused(e); }
     this.busy = false; await this.load(); this.paintTicket(); this.paintHold(); this.loadRule(); },
   async closePair(sym){ if (this.busy) return; this.busy = true; this.paintHold();
     const m = this.mine.get(sym);
     if (m && m.length){ try { let sold = 0, got = 0, msg = '';
         for (const one of m){ const x = await this.post('/close-position', { code: this.code, symbol: sym, qty: one.qty, orderListId: one.listId }); sold += x.sold || 0; got += x.got || 0; if (x.message) msg = x.message; }
         this.mine.delete(sym); this.say(true, sold > 0 ? '<b>Closed yours:</b> sold ' + this.num(sold) + ' ' + this.esc(this.coin(sym)) + ' for ' + this.num(got) + ' USDT.' : this.esc(msg || 'Nothing left to sell.'));
-      } catch(e){ this.say(false, '<b>Not closed.</b> ' + this.esc(e.message)); if (e.code === 'bad_code' || e.code === 'locked') this.poll(); }
+      } catch(e){ this.say(false, '<b>Not closed.</b> ' + this.esc(e.message)); this.refused(e); }
       this.busy = false; await this.load(); this.paintHold(); return; }
     try { const r = await this.post('/close', { code: this.code, symbol: sym });
       this.say(true, r.sold > 0 ? '<b>Closed ' + this.esc(this.coin(sym)) + ':</b> sold ' + this.num(r.sold) + ' for ' + this.num(r.got) + ' USDT' + (r.cancelled ? ', ' + r.cancelled + ' open order' + (r.cancelled === 1 ? '' : 's') + ' cancelled' : '') + '.' : this.esc(r.message || 'Nothing to sell.') + (r.cancelled ? ' ' + r.cancelled + ' open order(s) cancelled.' : ''));
       if (typeof toast === 'function') toast('TESTNET: ' + this.coin(sym) + ' closed', 'ok');
-    } catch(e){ this.say(false, '<b>Not closed.</b> ' + this.esc(e.message)); if (e.code === 'bad_code' || e.code === 'locked') this.poll(); }
+    } catch(e){ this.say(false, '<b>Not closed.</b> ' + this.esc(e.message)); this.refused(e); }
     this.busy = false; await this.load(); this.paintHold(); },
 
   /* ---------- Settings → Binance ---------- */
   settingsHtml(){ const h = this.h, s = !h ? 'Not running' : !h.linked ? 'Running, no working key' : h.locked ? 'Locked (wrong codes)' : 'Ready · ceiling ' + this.num(h.maxUsdt) + ' USDT';
     return '<div class="vnSet bntSet"><h4><i class="bntBadge">TESTNET</i> Trading on Binance’s test exchange (play money)</h4>' +
-      '<p><b>' + this.esc(s) + '.</b> A separate link, START-BINANCE-TESTNET.bat, places spot buys with a stop and a target on testnet.binance.vision only. It cannot reach the real exchange. You place each order yourself, with the session code the link shows in its window. No bot uses it yet.</p>' +
+      '<p><b>' + this.esc(s) + '.</b> A separate link, START-BINANCE-TESTNET.bat, places spot buys with a stop and a target on testnet.binance.vision only. It cannot reach the real exchange. You place each order yourself with the session code the link shows in its window (typed once per run of the link), or let one bot copy its Binance buys there from the ticket.</p>' +
       '<button type="button" class="crBtn go" data-bnset="testnet">Open the testnet ticket</button></div>'; },
   init(){ if (this._on) return; this._on = true; this.poll(); setInterval(() => { if (!this.panel()) this.poll(); }, 60000); },
 };
