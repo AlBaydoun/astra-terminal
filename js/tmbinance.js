@@ -81,7 +81,7 @@ const BinanceLink = window.BinanceLink = {
       '<p class="bnDim">The link only reads. It cannot place, change or cancel an order, or move money. Prices and charts of Binance pairs work without it.</p>'; },
 
   /* ---------- Settings → Binance ---------- */
-  sig(){ const h = this.h; return JSON.stringify([!!h, h && h.linked, h && h.reason, h && h.keySource, h && h.key, this.bal && Math.round(this.bal.total), this.bal && this.bal.rows.length, this.ord && this.ord.rows.length, this._checking]); },
+  sig(){ const h = this.h; return JSON.stringify([!!h, h && h.linked, h && h.reason, h && h.keySource, h && h.key, this.bal && Math.round(this.bal.total), this.bal && this.bal.rows.length, this.ord && this.ord.rows.length, this._checking, typeof Venue !== 'undefined' ? Venue.settingsHtml() : '']); },
   settingsHtml(){ const h = this.h, on = !!(h && h.linked), k = (h && h.key) || {}, b = this.bal;
     const node = (cls, ico, t, v, sub, btn) => '<div class="crNode ' + cls + '"><div class="ico">' + ico + '</div><div><small>' + t + '</small><b>' + v + '</b><span>' + sub + '</span></div>' + (btn || '') + '</div>';
     const keyV = !h ? 'Link not running' : on ? 'Working' : h.reason === 'unsafe_key' ? 'Refused: can move money' : h.reason === 'refused' ? 'Refused by Binance' : 'No key yet';
@@ -93,6 +93,7 @@ const BinanceLink = window.BinanceLink = {
     html += '<div class="bnSetFoot"><button type="button" class="crBtn" data-bnset="check">' + (this._checking ? 'Checking…' : 'Check again now') + '</button>' +
       '<p><b>How the key is kept safe.</b> “Enter the key” opens a small form served by the Binance link itself, not by this page, so nothing else running in ASTRA can see what you type. It loads nothing from the internet. The link checks the key with Binance, refuses one that can withdraw or transfer money, and keeps it in your user folder (<code>astra-data</code>) — never in ASTRA, the browser, cloud sync or the ASTRA folder, so it can never go to GitHub. The secret is never shown again. Make the key with only <b>Enable Reading</b> ticked and restrict it to your IP address.</p>' +
       '<p class="bnDim">For live trading on Binance later, the trading key will be entered only in the link’s own window, the way MetaTrader trading needs its own window and code.</p></div>';
+    if (typeof Venue !== 'undefined') html += Venue.settingsHtml();
     return html; },
   async checkNow(){ this._checking = true; this.repaintSettings(); await this.poll(true); this._checking = false; this.repaintSettings(); },
   repaintSettings(){ try { if (typeof TmSettings !== 'undefined' && TmSettings.paintBn) TmSettings.paintBn(); } catch(e){} },

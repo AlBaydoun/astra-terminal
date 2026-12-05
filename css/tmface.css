@@ -2631,6 +2631,24 @@ html[data-face="tm"] #bnPill { order: 41; border-radius: 14px; }
 .bnSetFoot { display: grid; gap: 8px; margin-top: 14px; justify-items: start; }
 .bnSetFoot p { margin: 0; max-width: 760px; font: 12.5px/1.55 'Inter', sans-serif; color: #9FB0CE; } .bnSetFoot b { color: #E6EEFF; }
 .bnSetFoot code { font: 11.5px 'JetBrains Mono', monospace; color: #F0B90B; }
+/* JM / BN: which platform a market trades on (js/tmvenue.js) */
+.vnTag { display: none; }
+html[data-face="tm"] .vnTag { display: inline-grid; place-items: center; font: 800 9px/1 var(--mono, ui-monospace, monospace); letter-spacing: .06em; font-style: normal; padding: 3px 4px 2px; margin-left: 6px; border-radius: 4px; vertical-align: 2px; text-decoration: none; }
+html[data-face="tm"] .vnTag.bn { color: #1b1404; background: linear-gradient(180deg, #f6d36a, #e0a81e); box-shadow: inset 0 -1px 0 rgba(0,0,0,.25); }
+html[data-face="tm"] .vnTag.jm { color: #dfe9ff; background: linear-gradient(180deg, #3a5bb8, #26408a); box-shadow: inset 0 -1px 0 rgba(0,0,0,.3); }
+html[data-face="tm"] .vnTag.none { display: none; }
+html[data-face="tm"] #symBtn #symVenue { margin-left: 5px; }
+html[data-face="tm"] .srow .sname .vnTag { margin-left: 5px; vertical-align: 1px; }
+html[data-face="tm"] .pdHead .vnTag { vertical-align: 4px; }
+html[data-face="tm"] .pdSay .pdBn { display: block; margin-top: 6px; color: var(--tx2, #b9c0cc); font-size: .92em; }
+html[data-face="tm"] .pdSay .pdBn .vnTag { margin: 0 4px 0 0; }
+html[data-face="tm"] .vnSet { margin-top: 14px; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(240, 185, 11, .28); background: linear-gradient(180deg, rgba(240, 185, 11, .07), rgba(240, 185, 11, .02)); }
+html[data-face="tm"] .vnSet h4 { margin: 0 0 6px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+html[data-face="tm"] .vnSet h4 .vnTag { margin: 0; }
+html[data-face="tm"] .vnSet p { margin: 6px 0; font-size: 12px; line-height: 1.5; color: var(--tx2, #b9c0cc); }
+html[data-face="tm"] .vnSet .vnOk { color: #6fd39a; }
+html[data-face="tm"] .vnSet .vnOff { color: #f0b90b; }
+
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @media (max-height: 940px) { #tmDock button { min-height: 44px; gap: 2px; padding: 4px 2px; } #tmDock button svg { width: 19px; height: 19px; } #tmDock .tmLogo { width: 40px; height: 40px; margin-bottom: 4px; } }
