@@ -113,7 +113,7 @@ const TmSettings = window.TmSettings = {
     h.hidden = false; this.host = h; this.paint(true);
     clearInterval(this.timer); this.timer = setInterval(() => { if (this.host && this.host.isConnected && !this.host.hidden && this.host.offsetParent !== null && !document.hidden) this.paint(); }, 5000); },
   mark(id){ const nav = this.host.querySelector('.crNav'); if (!nav) return; let on = null; nav.querySelectorAll('[data-s]').forEach(x => { const m = x.dataset.s === 'go:' + id; x.classList.toggle('on', m); if (m) on = x; }); const bar = nav.querySelector('.crNavBar'); if (bar && on){ bar.style.transform = 'translateY(' + on.offsetTop + 'px)'; bar.style.height = on.offsetHeight + 'px'; } },
-  NAV: [['crBots', 'Bots on / off', 'switch, pause, reset'], ['crLook', 'Look & motion', 'Classic look, panel, motion'], ['crTime', 'Time & clock', 'one clock for every page'], ['crConn', 'Connections', 'MetaTrader, prices, sync'], ['crSafe', 'Safety', 'what the live desk is set to'], ['crStore', 'Storage', 'what is kept on this computer'], ['crKeys', 'Shortcuts', 'every key'], ['crMenu', 'Bot menu', 'pages in All bots']],
+  NAV: [['crBots', 'Bots on / off', 'switch, pause, reset'], ['crLook', 'Look & motion', 'Classic look, panel, motion'], ['crTime', 'Time & clock', 'one clock for every page'], ['crConn', 'Connections', 'MetaTrader, prices, sync'], ['crBn', 'Binance', 'read-only key, balances'], ['crSafe', 'Safety', 'what the live desk is set to'], ['crStore', 'Storage', 'what is kept on this computer'], ['crKeys', 'Shortcuts', 'every key'], ['crMenu', 'Bot menu', 'pages in All bots']],
   frame(){ return '<div class="crWrap"><aside class="crNav"><h2>Settings</h2><i class="crNavBar"></i>' + this.NAV.map((n, i) => '<button type="button" data-s="go:' + n[0] + '"' + (i ? '' : ' class="on"') + '><b>' + n[1] + '</b><small>' + n[2] + '</small></button>').join('') + '</aside>' +
     '<main class="crMain">' +
       '<section class="crHero"><div class="crOrb"><canvas id="crOrbit"></canvas><div class="crOrbTip"></div><div class="crOrbKey"><span><i style="background:#3DDC97"></i>running</span><span><i style="background:#FFB648"></i>paused</span><span><i style="background:#FF6B7A"></i>locked</span><span><i style="background:#5D6C8A"></i>off</span><span><i class="ring"></i>armed live</span><em>drag to turn · click a bot</em></div></div>' +
@@ -124,6 +124,7 @@ const TmSettings = window.TmSettings = {
       '<section id="crLook" class="crSec"><header class="crSecHead"><div><h3>Look &amp; motion</h3></div></header><div id="crLookBody"></div></section>' +
       '<section id="crTime" class="crSec"><header class="crSecHead"><div><h3>Time &amp; clock</h3><p>Pick the clock once. Every time ASTRA shows follows it, on every page, straight away.</p></div></header><div id="crTimeBody"></div></section>' +
       '<section id="crConn" class="crSec"><header class="crSecHead"><div><h3>Connections</h3><p>Read only. They refresh by themselves.</p></div></header><div class="crConn" id="crConnBody"></div></section>' +
+      '<section id="crBn" class="crSec"><header class="crSecHead"><div><h3>Binance</h3><p>Your Binance account, read only. Enter the key here once; it is checked with Binance and kept on this PC, never in ASTRA or in cloud sync.</p></div></header><div class="crConn" id="crBnBody"></div></section>' +
       '<section id="crSafe" class="crSec"><header class="crSecHead"><div><h3>Safety</h3><p>What the live desk is set to, read only. These are changed only on the Classic live desk, behind its typed gates.</p></div><button type="button" class="crBtn go" data-s="desk:1">Open the live desk</button></header><div id="crSafeBody"></div></section>' +
       '<section id="crStore" class="crSec"><header class="crSecHead"><div><h3>Storage</h3><p>What ASTRA keeps in this computer’s browser storage. Nothing here deletes anything.</p></div></header><div id="crStoreBody"></div></section>' +
       '<section id="crKeys" class="crSec"><header class="crSecHead"><div><h3>Shortcuts</h3><p>The keys that work right now.</p></div><button type="button" class="crBtn" data-s="keys:1">Change a key</button></header><div id="crKeysBody"></div></section>' +
@@ -133,7 +134,7 @@ const TmSettings = window.TmSettings = {
     if (!this.ready()){ h.innerHTML = '<div class="crWrap"><div class="crNone">The bots have not started yet.</div></div>'; return; }
     const list = this.bots(), sig = list.map(f => f.id + f.state + Math.round(f.eq) + f.trades + f.open + f.live).join('|');
     if (full || !h.querySelector('#crGrid')){ h.innerHTML = this.frame(); this._sig = ''; this.orbit(h.querySelector('#crOrbit'), list); this.reveal(); this.mark('crBots'); }
-    this.paintHealth(list); this.paintConn(); this.paintSafe();
+    this.paintHealth(list); this.paintConn(); this.paintBn(); this.paintSafe();
     if (sig === this._sig) return; this._sig = sig;
     const n = k => list.filter(f => f.state === k).length;
     h.querySelector('#crTiles').innerHTML = [['all', 'All bots', list.length], ['running', 'Running', n('running')], ['paused', 'Paused', n('paused')], ['locked', 'Locked', n('locked')], ['off', 'Switched off', n('off')]]
@@ -194,6 +195,8 @@ const TmSettings = window.TmSettings = {
       node(/live|connected/i.test(S.link) ? 'ok' : 'mid', '≋', 'PRICES', this.esc(S.feed || '–'), this.esc(S.link || ''), '<button type="button" class="crBtn" data-s="feed:1">Choose the source</button>') +
       node(/off|—|^$/i.test(S.sync) ? 'mid' : 'ok', '☁', 'CLOUD SYNC', this.esc(S.sync || '–'), 'your settings and records between computers') + '</div>' +
       (S.live.label ? '<p class="crNote"><b>Live desk link:</b> ' + this.esc(S.live.label) + (S.live.text ? ' · ' + this.esc(String(S.live.text).slice(0, 140)) : '') + '</p>' : ''); },
+  /* the Binance link: drawn by BinanceLink (js/tmbinance.js), only when what it shows has changed */
+  paintBn(){ const el = this.host && this.host.querySelector('#crBnBody'); if (!el || typeof BinanceLink === 'undefined' || !BinanceLink.settingsHtml) return; const sig = BinanceLink.sig(); if (el.dataset.sig === sig) return; el.dataset.sig = sig; el.innerHTML = BinanceLink.settingsHtml(); },
   paintSafe(){ const el = this.host && this.host.querySelector('#crSafeBody'); if (!el) return; const S = this.status(), C = S.caps || {}, sig = JSON.stringify([C, S.armed, S.killed]); if (el.dataset.sig === sig) return; el.dataset.sig = sig;
     let armed = []; try { armed = Live.armedList().map(id => ({ id, mode: (Live.armedEntry(id) || {}).mode, name: (typeof BOT_BY_ID !== 'undefined' && BOT_BY_ID[id] ? this.name(BOT_BY_ID[id]) : id) })); } catch(e){}
     const inst = Array.isArray(C.instruments) ? C.instruments : [], fact = (k, v, sub, cls) => '<div class="crFact ' + (cls || '') + '"><small>' + k + '</small><b>' + v + '</b><span>' + sub + '</span></div>';

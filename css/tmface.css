@@ -2628,6 +2628,9 @@ html[data-face="tm"] #bnPill { order: 41; border-radius: 14px; }
 .bnErr { color: #FF6B7A; font: 12px 'Inter', sans-serif; } .bnPanel p { font-size: 12.5px; color: #C9D6EE; }
 .bnSteps { margin: 0; padding-left: 18px; display: grid; gap: 6px; font: 12.5px/1.5 'Inter', sans-serif; color: #C9D6EE; }
 .bnSteps code { font: 11.5px 'JetBrains Mono', monospace; color: #F0B90B; }
+.bnSetFoot { display: grid; gap: 8px; margin-top: 14px; justify-items: start; }
+.bnSetFoot p { margin: 0; max-width: 760px; font: 12.5px/1.55 'Inter', sans-serif; color: #9FB0CE; } .bnSetFoot b { color: #E6EEFF; }
+.bnSetFoot code { font: 11.5px 'JetBrains Mono', monospace; color: #F0B90B; }
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @media (max-height: 940px) { #tmDock button { min-height: 44px; gap: 2px; padding: 4px 2px; } #tmDock button svg { width: 19px; height: 19px; } #tmDock .tmLogo { width: 40px; height: 40px; margin-bottom: 4px; } }

@@ -20,6 +20,10 @@ Make the key on binance.com -> Account -> API Management:
     - leave "Enable Withdrawals" OFF       (the link refuses a key that has it)
     - restrict it to your own IP address  (recommended)
 
+Or enter it in ASTRA: Settings -> Binance -> "Enter the key". That opens a small form
+served by this link itself (http://127.0.0.1:8645/key): no outside scripts, a one-use
+token, the secret is never shown back, and the key goes nowhere but this window.
+
 Endpoints (localhost only, ASTRA's own pages only):
     /health      is the link up, is a key loaded, what the key may do
     /balances    coins you hold, valued in USDT from Binance's public prices
@@ -60,9 +64,11 @@ _lock = threading.Lock()
 _key = None              # {"key": ..., "secret": ...} - never sent to ASTRA, never printed
 _offset = 0              # Binance clock minus ours, in ms
 _offset_at = 0
-_status = {"linked": False, "reason": "no_key", "message": "No Binance key yet - run START-BINANCE-LINK.bat setup."}
+_status = {"linked": False, "reason": "no_key", "message": "No Binance key yet - enter it in ASTRA (Settings -> Binance) or run START-BINANCE-LINK.bat setup."}
 _cache = {}
 _last_check = 0
+_key_src = ""           # "file", "env" or "" - where the loaded key came from
+_tokens = {}            # one-use tokens of the key form: token -> time it was made
 
 
 # ---------------------------------------------------------------- Binance (GET only)
@@ -144,14 +150,17 @@ def cached(name, ttl, fn):
 def _load_key():
     global _key
     k = os.environ.get("ASTRA_BINANCE_KEY"), os.environ.get("ASTRA_BINANCE_SECRET")
+    global _key_src
     if k[0] and k[1]:
         _key = {"key": k[0].strip(), "secret": k[1].strip()}
+        _key_src = "env"
         return True
     try:
         with open(KEY_FILE, "r", encoding="utf-8") as fh:
             j = json.load(fh)
         if j.get("key") and j.get("secret"):
             _key = {"key": j["key"].strip(), "secret": j["secret"].strip()}
+            _key_src = "file"
             return True
     except (OSError, ValueError):
         pass
@@ -178,7 +187,7 @@ def check_key():
     global _key, _status, _last_check
     _last_check = time.time()
     if not _key and not _load_key():
-        _status = {"linked": False, "reason": "no_key", "message": "No Binance key yet - run START-BINANCE-LINK.bat setup."}
+        _status = {"linked": False, "reason": "no_key", "message": "No Binance key yet - enter it in ASTRA (Settings -> Binance) or run START-BINANCE-LINK.bat setup."}
         return _status
     try:
         rs = {"reading": True, "trading": False, "withdrawals": False, "ipRestrict": False, "testnet": True} if BASE == TEST_BASE else restrictions()   # the test exchange has no key settings to read
@@ -358,6 +367,136 @@ def trades(extra, limit):
     return {"asof": int(time.time() * 1000), "pairs": pairs, "rows": rows[:limit], "failed": failed}
 
 
+# ---------------------------------------------------------------- the key form (served by this link, not by ASTRA)
+KEY_RE = re.compile(r"^[A-Za-z0-9]{16,128}$")
+
+
+def _esc(t):
+    return str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def _new_token():
+    import secrets
+    now = time.time()
+    for t in [t for t, at in _tokens.items() if now - at > 900]:
+        _tokens.pop(t, None)
+    t = secrets.token_urlsafe(24)
+    _tokens[t] = now
+    return t
+
+
+def key_page(note="", ok=None):
+    st = _status
+    k = st.get("key", {}) if st.get("linked") else {}
+    flags = ""
+    if st.get("linked"):
+        flags = "".join('<span class="f %s">%s</span>' % (c, w) for c, w in [
+            ("ok", "Reading"), ("ok" if not k.get("withdrawals") else "bad", "No withdrawals"),
+            ("ok" if k.get("ipRestrict") else "warn", "IP-locked" if k.get("ipRestrict") else "Not IP-locked"),
+            ("warn", "Key allows trading") if k.get("trading") else ("ok", "No trading")])
+    now = ('<p class="st on">A key is loaded and working.</p><div class="fl">%s</div>' % flags) if st.get("linked") else \
+          ('<p class="st off">No working key yet.%s</p>' % ((" " + _esc(st.get("message"))) if st.get("message") and st.get("reason") != "no_key" else ""))
+    msg = ('<p class="msg %s">%s</p>' % ("good" if ok else "bad", _esc(note))) if note else ""
+    if _key_src == "env":
+        form = '<p class="st">The key comes from this PC\'s ASTRA_BINANCE_KEY setting, so it is changed there, not here.</p>'
+    else:
+        tok = _new_token()
+        form = ('<form method="post" action="/key" autocomplete="off">'
+                '<input type="hidden" name="token" value="%s">'
+                '<label>API key<input name="key" required minlength="16" maxlength="128" pattern="[A-Za-z0-9]+" spellcheck="false" autocomplete="off"></label>'
+                '<label>Secret key<input name="secret" type="password" required minlength="16" maxlength="128" pattern="[A-Za-z0-9]+" autocomplete="new-password"></label>'
+                '<button type="submit" name="do" value="save">Check with Binance and save</button>'
+                '</form>' % tok)
+        if _key_src == "file":
+            form += ('<form method="post" action="/key" class="rm"><input type="hidden" name="token" value="%s">'
+                     '<button type="submit" name="do" value="remove">Remove the saved key from this PC</button></form>' % _new_token())
+    return ("<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+            "<title>Binance key - ASTRA</title><style>"
+            "body{margin:0;background:#0A101E;color:#C9D6EE;font:14px/1.5 system-ui,Segoe UI,sans-serif;display:grid;place-items:center;min-height:100vh}"
+            "main{width:min(460px,calc(100vw - 32px));padding:22px 24px;border-radius:16px;background:linear-gradient(165deg,#162440,#0A1120);box-shadow:0 20px 50px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06)}"
+            "h1{margin:0 0 4px;font-size:18px;color:#F0B90B}h1 small{color:#7C8BA8;font-weight:400;font-size:12px;margin-left:6px}"
+            "ul{margin:8px 0 14px;padding-left:18px;color:#9FB0CE;font-size:13px}label{display:grid;gap:4px;margin:10px 0;font-size:12px;color:#9FB0CE}"
+            "input{height:36px;padding:0 10px;border-radius:9px;border:1px solid #2A3B5C;background:#0C1322;color:#fff;font:13px ui-monospace,Consolas,monospace}"
+            "input:focus,button:focus-visible{outline:2px solid #F0B90B;outline-offset:1px}"
+            "button{width:100%%;height:38px;margin-top:6px;border:0;border-radius:10px;background:linear-gradient(180deg,#FFD25A,#E0A52E);color:#1A1204;font-weight:700;cursor:pointer}"
+            ".rm button{background:transparent;color:#FF6B7A;border:1px solid rgba(255,107,122,.4);font-weight:500}"
+            ".st{margin:8px 0;color:#9FB0CE}.st.on{color:#3DDC97}.st.off{color:#FFC857}.fl{display:flex;flex-wrap:wrap;gap:5px}"
+            ".f{padding:2px 8px;border-radius:99px;font-size:11px;border:1px solid}.f.ok{color:#3DDC97;border-color:#3DDC9755}.f.warn{color:#FFC857;border-color:#FFC85755}.f.bad{color:#FF6B7A;border-color:#FF6B7A66}"
+            ".msg{padding:9px 12px;border-radius:10px}.msg.good{background:rgba(61,220,151,.1);color:#3DDC97}.msg.bad{background:rgba(255,107,122,.1);color:#FF6B7A}"
+            "small.n{display:block;margin-top:14px;color:#5C6F92;font-size:11.5px}</style>"
+            "<main><h1>Binance key<small>read-only link</small></h1>%s%s"
+            "<ul><li>On binance.com &rarr; Account &rarr; API Management, tick only <b>Enable Reading</b>.</li>"
+            "<li>Leave <b>Enable Withdrawals</b> off. A key that can withdraw or transfer is refused.</li>"
+            "<li>Restrict it to your IP address.</li></ul>%s"
+            "<small class=n>This form is served by the Binance link on this PC and loads nothing from the internet. "
+            "The key is checked with Binance and kept in your user folder (astra-data), never in the ASTRA folder. "
+            "The secret is never shown again. You can close this tab when it says Saved.</small></main></html>") % (msg, now, form)
+
+
+def _send_html(h, html, status=200):
+    body = html.encode("utf-8")
+    h.send_response(status)
+    h.send_header("Content-Type", "text/html; charset=utf-8")
+    h.send_header("Content-Length", str(len(body)))
+    h.send_header("Cache-Control", "no-store")
+    h.send_header("X-Frame-Options", "DENY")
+    h.send_header("Referrer-Policy", "same-origin")   # so the browser names this form as the sender of the POST
+    h.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+    h.end_headers()
+    h.wfile.write(body)
+
+
+def save_key_from_form(h):
+    """The one thing ASTRA's key form may POST. It changes which key the link reads with - nothing else."""
+    global _key, _key_src
+    o, site = h.headers.get("Origin") or "", h.headers.get("Sec-Fetch-Site") or ""
+    if o not in ("http://127.0.0.1:%d" % PORT, "http://localhost:%d" % PORT) and not (o == "null" and site == "same-origin"):   # only the form below, served by this link
+        return _send_html(h, key_page("Refused: the key can only be entered in the link's own form.", False), 403)
+    try:
+        n = int(h.headers.get("Content-Length") or 0)
+    except ValueError:
+        n = 0
+    if n <= 0 or n > 2000:
+        return _send_html(h, key_page("Refused: the form was empty or too long.", False), 400)
+    f = {k: v[0] for k, v in parse_qs(h.rfile.read(n).decode("utf-8", "replace")).items()}
+    tok = f.get("token", "")
+    if tok not in _tokens or time.time() - _tokens.pop(tok) > 900:
+        return _send_html(h, key_page("This form had expired. Enter the key again below.", False), 400)
+    if _key_src == "env":
+        return _send_html(h, key_page("The key comes from this PC's ASTRA_BINANCE_KEY setting; change it there.", False), 409)
+    if f.get("do") == "remove":
+        try:
+            os.remove(KEY_FILE)
+        except OSError:
+            pass
+        _key, _key_src = None, ""
+        check_key()
+        print("  The saved Binance key was removed (from ASTRA Settings).")
+        return _send_html(h, key_page("The saved key was removed from this PC.", True))
+    key, secret = (f.get("key") or "").strip(), (f.get("secret") or "").strip()
+    if not KEY_RE.match(key) or not KEY_RE.match(secret):
+        return _send_html(h, key_page("That does not look like a Binance key and secret (letters and digits only). Nothing was saved.", False), 400)
+    old, old_src = _key, _key_src
+    _key, _key_src = {"key": key, "secret": secret}, "form"
+    st = check_key()
+    if not st.get("linked"):
+        _key, _key_src = old, old_src                  # keep using the key that worked before, if any
+        why = st.get("message", "Binance refused the key.")
+        check_key()
+        return _send_html(h, key_page("Not saved: " + why, False), 400)
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(KEY_FILE, "w", encoding="utf-8") as fh:
+            json.dump({"key": key, "secret": secret, "savedAt": int(time.time())}, fh)
+        _key_src = "file"
+    except OSError as e:
+        return _send_html(h, key_page("Binance accepted the key, but it could not be saved on this PC (%s). It works until this window closes." % e, False), 500)
+    with _lock:
+        _cache.clear()
+    print("  A new Binance key was saved (from ASTRA Settings). It reads only.")
+    return _send_html(h, key_page("Saved. ASTRA shows your Binance account within about 20 seconds.", True))
+
+
 # ---------------------------------------------------------------- the local server
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -399,9 +538,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if urlparse(self.path).path == "/key":
+            return save_key_from_form(self)
         return self._send({"error": "read_only", "message": "The Binance link is read-only: it cannot place, change or cancel an order."}, 405)
 
-    do_PUT = do_DELETE = do_PATCH = do_POST
+    def do_PUT(self):
+        return self._send({"error": "read_only", "message": "The Binance link is read-only."}, 405)
+
+    do_DELETE = do_PATCH = do_PUT
 
     def do_GET(self):
         if not self._origin_ok():
@@ -409,11 +553,14 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         q = parse_qs(u.query)
         try:
+            if u.path == "/key":
+                return _send_html(self, key_page())
             if u.path == "/health":
-                st = _status if _status.get("linked") or time.time() - _last_check < 60 else check_key()   # a fixed key is picked up within a minute
+                again = q.get("recheck", [""])[0] == "1" and time.time() - _last_check > 3      # "Check again now" in ASTRA Settings
+                st = check_key() if again or (not _status.get("linked") and time.time() - _last_check >= 60) else _status   # a fixed key is picked up within a minute
                 return self._send({"ok": True, "venue": "binance", "readOnly": True, "testnet": BASE == TEST_BASE,
                                    "linked": bool(st.get("linked")), "reason": st.get("reason", ""), "message": st.get("message", ""),
-                                   "key": st.get("key", {}), "startedAt": STARTED_AT, "pid": os.getpid()})
+                                   "key": st.get("key", {}), "keySource": _key_src, "keyForm": "/key", "startedAt": STARTED_AT, "pid": os.getpid()})
             if not _status.get("linked"):
                 return self._send({"error": _status.get("reason") or "no_key", "message": _status.get("message", "")}, 409)
             if u.path == "/balances":
@@ -460,8 +607,10 @@ def main():
         PORT = int(sys.argv[sys.argv.index("--port") + 1])
     if "--setup" in sys.argv:
         ok = setup()
-        if "--then-run" not in sys.argv or not ok:
+        if "--then-run" not in sys.argv:
             return
+        if not ok:
+            print("  The link starts anyway: you can also enter the key in ASTRA, Settings -> Binance.")
     try:
         srv = _OneServer(("127.0.0.1", PORT), Handler)
     except OSError:
@@ -479,6 +628,8 @@ def main():
             _yes(k.get("reading")), _yes(k.get("trading")), _yes(k.get("withdrawals")), _yes(k.get("ipRestrict"))))
     else:
         print("  NOT LINKED: " + st.get("message", ""))
+        print("  Enter the key in ASTRA (Settings -> Binance -> Enter the key), or open")
+        print("  http://127.0.0.1:%d/key in your browser." % PORT)
     print("  Leave this window open while you use ASTRA. Close it to stop.")
     try:
         srv.serve_forever()

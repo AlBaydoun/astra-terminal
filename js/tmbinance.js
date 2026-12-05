@@ -31,11 +31,11 @@ const BinanceLink = window.BinanceLink = {
       : 'Your Binance account, read only: about ' + this.usd(b && b.total) + ' USDT in ' + (b ? b.rows.length : 0) + ' coins — press for balances, open orders and fills'; },
 
   /* ---------- reading ---------- */
-  async poll(){ let h = null; try { h = await this.get('/health'); } catch(e){ h = null; }
+  async poll(again){ let h = null; try { h = await this.get('/health' + (again ? '?recheck=1' : '')); } catch(e){ h = null; }
     this.h = h && h.venue === 'binance' ? h : null;
     if (this.h && this.h.linked){ await this.load('bal'); if (!this.ord || Date.now() - this.ord.asof > 30000) await this.load('ord'); }
     else { this.bal = null; this.ord = null; }
-    this.paintPill(); if (this.panelEl()) this.paintPanel(); },
+    this.paintPill(); if (this.panelEl()) this.paintPanel(); this.repaintSettings(); },
   async load(which){ if (this.busy[which]) return; this.busy[which] = true; this.err[which] = '';
     try { if (which === 'bal') this.bal = await this.get('/balances'); else if (which === 'ord') this.ord = await this.get('/orders'); else this.fills = await this.get('/trades?limit=300'); }
     catch(e){ this.err[which] = e.message || String(e); }
@@ -80,8 +80,30 @@ const BinanceLink = window.BinanceLink = {
       '<li>The key is kept in your user folder (<code>astra-data</code>), never in the ASTRA folder, so it can never go to GitHub. Keep the window open while you use ASTRA.</li></ol>' +
       '<p class="bnDim">The link only reads. It cannot place, change or cancel an order, or move money. Prices and charts of Binance pairs work without it.</p>'; },
 
+  /* ---------- Settings → Binance ---------- */
+  sig(){ const h = this.h; return JSON.stringify([!!h, h && h.linked, h && h.reason, h && h.keySource, h && h.key, this.bal && Math.round(this.bal.total), this.bal && this.bal.rows.length, this.ord && this.ord.rows.length, this._checking]); },
+  settingsHtml(){ const h = this.h, on = !!(h && h.linked), k = (h && h.key) || {}, b = this.bal;
+    const node = (cls, ico, t, v, sub, btn) => '<div class="crNode ' + cls + '"><div class="ico">' + ico + '</div><div><small>' + t + '</small><b>' + v + '</b><span>' + sub + '</span></div>' + (btn || '') + '</div>';
+    const keyV = !h ? 'Link not running' : on ? 'Working' : h.reason === 'unsafe_key' ? 'Refused: can move money' : h.reason === 'refused' ? 'Refused by Binance' : 'No key yet';
+    const keySub = !h ? 'start START-BINANCE-LINK.bat first' : on ? [k.withdrawals ? 'can withdraw!' : 'no withdrawals', k.ipRestrict ? 'IP-locked' : 'not IP-locked', k.trading ? 'key allows trading (the link never trades)' : 'reading only'].join(' · ') + (h.keySource === 'env' ? ' · from the ASTRA_BINANCE_KEY setting' : '') : this.esc(h.message || 'enter it below');
+    let html = '<div class="crFlow"><span class="crPipe ' + (on ? 'on' : '') + '"></span>' +
+      node(h ? 'ok' : 'bad', '⛓', 'BINANCE LINK', h ? 'Running' : 'Not running', h ? 'answers on this computer only · read only' : 'double-click START-BINANCE-LINK.bat in the ASTRA folder') +
+      node(on ? 'ok' : h ? 'mid' : 'bad', '⚿', 'KEY', keyV, keySub, h && h.keySource !== 'env' ? '<button type="button" class="crBtn go" data-bnset="key">' + (on ? 'Change the key' : 'Enter the key') + '</button>' : '') +
+      node(on && b ? 'ok' : 'mid', '◈', 'ACCOUNT', on && b ? 'About ' + this.usd(b.total) + ' USDT' : '–', on && b ? b.rows.length + ' coins · ' + (this.ord ? this.ord.rows.length : 0) + ' open orders' : 'shown once the key works', on ? '<button type="button" class="crBtn" data-bnset="panel">Open the details</button>' : '') + '</div>';
+    html += '<div class="bnSetFoot"><button type="button" class="crBtn" data-bnset="check">' + (this._checking ? 'Checking…' : 'Check again now') + '</button>' +
+      '<p><b>How the key is kept safe.</b> “Enter the key” opens a small form served by the Binance link itself, not by this page, so nothing else running in ASTRA can see what you type. It loads nothing from the internet. The link checks the key with Binance, refuses one that can withdraw or transfer money, and keeps it in your user folder (<code>astra-data</code>) — never in ASTRA, the browser, cloud sync or the ASTRA folder, so it can never go to GitHub. The secret is never shown again. Make the key with only <b>Enable Reading</b> ticked and restrict it to your IP address.</p>' +
+      '<p class="bnDim">For live trading on Binance later, the trading key will be entered only in the link’s own window, the way MetaTrader trading needs its own window and code.</p></div>';
+    return html; },
+  async checkNow(){ this._checking = true; this.repaintSettings(); await this.poll(true); this._checking = false; this.repaintSettings(); },
+  repaintSettings(){ try { if (typeof TmSettings !== 'undefined' && TmSettings.paintBn) TmSettings.paintBn(); } catch(e){} },
+  keyForm(){ const w = window.open(this.URL + '/key', 'astraBinanceKey', 'width=540,height=720'); if (!w && typeof toast === 'function') toast('Your browser blocked the key window: open ' + this.URL + '/key yourself', 'warn');
+    /* look again a few times while the form is open, so Settings and the card follow as soon as it says Saved */
+    let n = 0; clearInterval(this._kt); this._kt = setInterval(() => { this.poll().then(() => this.repaintSettings()); if (++n > 20 || (this.h && this.h.linked && n > 1)) clearInterval(this._kt); }, 6000); },
+
   init(){ if (this._on) return; if (!document.getElementById('acctPill')) return; this._on = true; this.pill(); this.poll();
     setInterval(() => { if (!document.hidden) this.poll(); }, 20000);
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && this.panelEl()) this.panelEl().remove(); }); },
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && this.panelEl()) this.panelEl().remove(); });
+    document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-bnset]'); if (!b) return; e.preventDefault(); const v = b.dataset.bnset;
+      if (v === 'key') this.keyForm(); else if (v === 'check') this.checkNow(); else if (v === 'panel'){ if (!this.panelEl()) this.open(); } }); },
 };
 if (document.readyState !== 'loading') BinanceLink.init(); else document.addEventListener('DOMContentLoaded', () => BinanceLink.init());

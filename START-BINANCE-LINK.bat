@@ -10,7 +10,7 @@ echo   ==============================
 echo   Shows your Binance balances, open orders and fills inside ASTRA.
 echo   It cannot place, change or cancel an order, and cannot move money.
 echo.
-echo   To enter a new key later:  START-BINANCE-LINK.bat setup
+echo   To enter a new key later: ASTRA Settings - Binance, or START-BINANCE-LINK.bat setup
 echo.
 
 rem --- find a working Python (nothing to install: it uses Python's own parts) ---
@@ -33,6 +33,16 @@ rem --- the first time, or when asked: enter the key, then run -----------------
 set "NEEDSETUP="
 if /i "%~1"=="setup" set "NEEDSETUP=1"
 if not exist "%USERPROFILE%\astra-data\binance-read-key.json" if not defined ASTRA_BINANCE_KEY set "NEEDSETUP=1"
+
+if defined NEEDSETUP if /i not "%~1"=="setup" (
+  echo   No Binance key is saved yet. Where do you want to enter it?
+  echo     W = type it here, in this window
+  echo     S = in ASTRA: Settings - Binance - "Enter the key" - the link starts now and waits
+  echo.
+  choice /C WS /N /M "  Press W or S: "
+  if errorlevel 2 set "NEEDSETUP="
+  echo.
+)
 
 if defined NEEDSETUP (
   %PY% -u astra_binance.py --setup --then-run
