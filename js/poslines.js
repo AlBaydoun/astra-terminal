@@ -236,7 +236,7 @@ const PosLines = {
       return { key, hot, html: `<div class="ppRow${r.live ? ' real' : ''}${hot ? ' hot' : ''}${hand ? ' hand' : ''}">
         ${hand ? `<span class="ppMv"><button data-ppmv="${esc(key)}#-1" ${i === 0 ? 'disabled' : ''} title="Move up">▲</button><button data-ppmv="${esc(key)}#1" ${i === sorted.length - 1 ? 'disabled' : ''} title="Move down">▼</button></span>` : ''}
         <button class="ppWho" data-ppfocus="${esc(key)}" title="${rows.length > 1 ? 'Show only this trade on the chart (press again: all of them)' : 'Highlight this trade on the chart'}">
-          <b class="${p.dir > 0 ? 'up' : 'down'}">${r.live ? 'REAL ' : ''}${p.dir > 0 ? 'BUY' : 'SELL'}</b>${S.size ? ' ' + esc(p.lots ? p.lots + ' lot' : fmtNum(p.qty)) : ''}${S.bot ? ' · <span>' + esc(r.botName || r.bot) + '</span>' : ''}</button>
+          <b class="${p.dir > 0 ? 'up' : 'down'}">${r.live ? 'REAL ' : ''}${p.dir > 0 ? 'BUY' : 'SELL'}</b>${S.size ? ' ' + esc(PosLines.sizeTxt(p)) : ''}${S.bot ? ' · <span>' + esc(r.botName || r.bot) + '</span>' : ''}</button>
         ${S.time ? (w => w ? `<span class="ppWhen" title="Opened ${esc(w.full)} (${esc(typeof Clock !== 'undefined' ? Clock.name() : 'your computer’s clock')})">🕒 ${esc(w.short)} <em>· ${esc(w.ago)}</em></span>` : '<span class="ppWhen"></span>')(this.openedAt(p.entryTime)) : ''}
         ${S.pnl ? `<i class="${l.unreal >= 0 ? 'up' : 'down'}">${fmtC(l.unreal)}</i>` : '<i></i>'}
         <button class="ppClose" data-ppclose="${esc(key)}" title="Close this trade at the market price now — you confirm first">✕ Close at market</button>
@@ -331,7 +331,7 @@ const PosLines = {
         return (v >= 0 ? '+' : '') + fmtNum(v);
       };
       const lx = 6;
-      const box = this.label(ctx, lx, yE, (r.live ? 'REAL ' : '') + side + ' ' + (p.lots ? p.lots + ' lot' : fmtNum(p.qty)) + ' · ' + r.botName + ' · ' + (l.unreal >= 0 ? '+' : '') + fmtNum(l.unreal), entryCol, true);
+      const box = this.label(ctx, lx, yE, (r.live ? 'REAL ' : '') + side + ' ' + PosLines.sizeTxt(p) + ' · ' + r.botName + ' · ' + (l.unreal >= 0 ? '+' : '') + fmtNum(l.unreal), entryCol, true);
       /* a small ✕ CLOSE button glued to the entry label */
       const cb = { x: box.x + box.w + 4, y: box.y, w: 58, h: box.h, bot: r.bot, id: p.id };
       ctx.fillStyle = 'rgba(246,70,93,.18)'; ctx.fillRect(cb.x, cb.y, cb.w, cb.h);
@@ -448,6 +448,8 @@ const PosLines = {
 
 /* ---------- the confirmation box ----------
    Nothing is written to the bot's trade until you press Apply. */
+/* a position's size: lots for MetaTrader, coins for a Binance spot buy, units for paper */
+PosLines.sizeTxt = function(p){ return p.unit === 'coin' ? (typeof BnLive !== 'undefined' ? BnLive.num(+p.qty) : String(+p.qty)) + ' ' + (p.coin || baseAsset(p.sym)) : p.lots ? p.lots + ' lot' : fmtNum(p.qty); };
 PosLines.confirm = function(d, was){
   this.cancelPending();
   const found = this.posOf(d.bot, d.id); const p = found && found.p;
@@ -505,7 +507,7 @@ PosLines.confirmClose = function(bot, id){
   if (!wrap) return;
   wrap.insertAdjacentHTML('beforeend', `<div id="posConfirm" class="posConfirm" style="top:${Math.max(8, Math.min(wrap.clientHeight - 120, y + 10))}px">
     <b>${real ? 'Close the REAL position · ' : 'Close at market · '}${p.dir > 0 ? 'BUY' : 'SELL'} ${esc(baseAsset(p.sym))} <small>${esc(botName)}</small></b>
-    <div class="pcRow"><span>Size</span><i>${p.lots ? p.lots + ' lot' : fmtNum(p.qty)}</i><em></em><i></i></div>
+    <div class="pcRow"><span>Size</span><i>${esc(PosLines.sizeTxt(p))}</i><em></em><i></i></div>
     ${(w => w ? `<div class="pcRow"><span>Opened</span><i>${esc(w.short)}</i><em></em><i class="dim2">${esc(w.ago)}</i></div>` : '')(this.openedAt(p.entryTime))}
     <div class="pcRow"><span>Entry → price now</span><i>${fmtPrice(p.entry)}</i><em>→</em><i>${fmtPrice(q.price)}</i></div>
     <div class="pcRow"><span>Result if closed now</span><i></i><em></em><i class="${l.unreal >= 0 ? 'up' : 'down'}">${fmtC(l.unreal)}</i></div>

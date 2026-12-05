@@ -2782,3 +2782,6 @@ html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 .suFullH.dkHead .dkTop { display: flex; align-items: center; gap: 14px; } .suFullH.dkHead .dkRail { display: grid; grid-template-columns: repeat(var(--n, 7), minmax(0, 1fr)); gap: 0; } .suFullH.dkHead .dkTitle { display: grid; gap: 2px; } .suFullH.dkHead .dkOrb { display: grid; }
 #suFullHost #botBody[data-deckpage="manual"] .mbForm::before, #suFullHost #botBody[data-deckpage="manual"] .mbForm::after { display: none; content: none; }
 #suFullHost #botBody:is([data-deckpage="open"], [data-deckpage="bot"], [data-deckpage="manual"]) .otCard.dkSel > :is(.otFacts, .wsPriceMap, .wsTradeLinks) { align-self: start; } #suFullHost #botBody:is([data-deckpage="open"], [data-deckpage="bot"], [data-deckpage="manual"]) .otCard.dkSel > .wsTradeSection { align-self: start; }
+/* a Binance row among MetaTrader's: spot, in coins and USDT */
+.bnVenueTag { display: inline-block; font: 800 9px/1 var(--mono, ui-monospace, monospace); font-style: normal; letter-spacing: .06em; text-transform: uppercase; padding: 3px 5px; margin-left: 4px; border-radius: 4px; color: #1a1400; background: #f0b90b; vertical-align: 1px; white-space: nowrap; }
+.bnAcct { margin-top: 8px; border-top: 1px dashed rgba(240, 185, 11, .35); padding-top: 6px; }

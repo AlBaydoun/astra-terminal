@@ -101,7 +101,9 @@ const JMCheck = {
     if (P){
       const same = P.filter(p => this.base(p.symbol) === this.base(sym));
       add(same.length ? 'block' : 'ok', 'Duplicate', same.length ? same.length + ' open' : 'none', same.length ? 'You already hold this instrument on the broker.' : 'Nothing open on this instrument.');
-      add(P.length >= C.maxOpen ? 'block' : 'ok', 'Positions', P.length + ' of ' + C.maxOpen, 'Open on the broker account.');
+      const bn = typeof BnLive !== 'undefined' && BnLive.holds ? BnLive.holds(sym) : null, nBn = typeof BnLive !== 'undefined' && BnLive.book ? (BnLive.book.open || []).length : 0;
+      if (bn) add('block', 'On Binance', BnLive.sizeText(bn), 'You already hold this coin on Binance (' + bn.symbol + ').');
+      add(P.length + nBn >= C.maxOpen ? 'block' : 'ok', 'Positions', (P.length + nBn) + ' of ' + C.maxOpen, nBn ? 'Open on the broker account and on Binance (' + nBn + ').' : 'Open on the broker account.');
       let g = null; try { g = Bots.groupOfAny(sym); } catch(e){}
       if (g){ const n = P.filter(p => { try { return Bots.groupOfAny(p.symbol) === g; } catch(e){ return false; } }).length;
         add(n >= C.maxGroup ? 'block' : 'ok', 'Same market', n + ' of ' + C.maxGroup, 'Open positions in this market group.'); }

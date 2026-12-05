@@ -93,6 +93,7 @@ const LiveMap = {
       let p;
       if (r && M.enforced() && r.would === 'BN' && typeof BnLive !== 'undefined' && BnLive.submit) p = BnLive.submit(bot, sig, r);
       else if (r && M.enforced() && r.would === 'skip') p = Promise.resolve(M.skip(bot, sig, r));
+      else if (r && M.enforced() && typeof BnLive !== 'undefined' && BnLive.holds && BnLive.holds(sig.sym)) p = Promise.resolve(M.skip(bot, sig, Object.assign({}, r, { why: 'the same coin is already live on Binance (' + BnLive.holds(sig.sym).symbol + ')' })));
       else p = o.apply(this, arguments);
       if (r) Promise.resolve(p).then(res => { try { M.note(bot, sig, r, res, null); } catch(e){} }, err => { try { M.note(bot, sig, r, null, err); } catch(e){} });
       return p; };

@@ -15,6 +15,8 @@ trading is:
     back, so a real position is never left open without its stop
   - a backstop per order (--max-usdt, 1000 USDT by default) catches a sizing mistake; your own
     amounts come from ASTRA's LIVE settings
+  - "protect" moves a position's stop and target (cancel its OCO, place a new one); if Binance refuses
+    the new levels the old ones are put back, and if even that fails the coins are sold
   - "close" cancels that pair's open orders and sells the coins at market (your ticket); a bot's
     exit ("/close-position") cancels only its own OCO and sells only what it bought
   - every order and its answer goes to astra-data/binance-live-orders.jsonl, and the positions it
@@ -269,6 +271,7 @@ def _book_close(match, proceeds, by):
             if match(p):
                 b["open"].remove(p)
                 p.update({"closedAt": int(time.time() * 1000), "proceeds": proceeds, "by": by,
+                          "exitPrice": None if not proceeds or not p.get("qty") else proceeds / p["qty"],
                           "net": None if proceeds is None else round(proceeds - p.get("cost", 0), 8)})
                 b["closed"].append(p)
         _save_book(b)
@@ -300,6 +303,7 @@ def reconcile():
                     proceeds, by = q, ("target" if x.get("type") == "LIMIT_MAKER" else "stop")
             b["open"].remove(p)
             p.update({"closedAt": int(time.time() * 1000), "proceeds": proceeds, "by": by,
+                      "exitPrice": None if not proceeds or not p.get("qty") else proceeds / p["qty"],
                       "net": None if proceeds is None else round(proceeds - p.get("cost", 0), 8)})
             b["closed"].append(p)
             changed = True
@@ -312,7 +316,13 @@ def book_view():
     b = reconcile()
     day = time.strftime("%Y-%m-%d")
     today = [c for c in b["closed"] if c.get("net") is not None and time.strftime("%Y-%m-%d", time.localtime(c.get("closedAt", 0) / 1000)) == day]
-    return {"asof": int(time.time() * 1000), "open": b["open"], "closed": b["closed"][-100:],
+    px = {}
+    for s_ in {p_["symbol"] for p_ in b["open"]}:
+        try:
+            px[s_] = price_now(s_)
+        except BinanceError:
+            pass
+    return {"asof": int(time.time() * 1000), "open": b["open"], "closed": b["closed"][-100:], "prices": px,
             "todayNet": round(sum(c["net"] for c in today), 8), "totalNet": round(sum(c["net"] for c in b["closed"] if c.get("net") is not None), 8)}
 
 
@@ -352,6 +362,11 @@ def _client_id(body, kind):
     """astra-<bot>-<kind>-<random>, at most 36 characters, so each order shows which bot it came from."""
     t = re.sub(r"[^A-Za-z0-9_]", "", str(body.get("tag") or ""))[:12]
     return ("astra-" + (t + "-" if t else "") + kind + "-" + secrets.token_hex(5))[:36]
+
+
+def _bot_of(body):
+    """the full bot id (the order ids only have room for 12 characters of it)"""
+    return re.sub(r"[^A-Za-z0-9_.:-]", "", str(body.get("bot") or body.get("tag") or ""))[:48]
 
 
 def place_buy(body):
@@ -414,9 +429,9 @@ def place_buy(body):
                 prot = _call("POST", "/api/v3/orderList/oco", oco, signed=True)
                 _log("protect", oco, prot)
                 out.update({"protected": True, "orderListId": prot.get("orderListId"), "stop": stop_r, "target": target_r, "protectedQty": qty})
-                _book_open({"tag": tag, "bot": re.sub(r"[^A-Za-z0-9_]", "", str(body.get("tag") or ""))[:24], "symbol": sym,
+                _book_open({"tag": tag, "bot": _bot_of(body), "symbol": sym,
                             "listId": prot.get("orderListId"), "qty": qty, "cost": spent,
-                            "avgPrice": avg, "stop": stop_r, "target": target_r, "openedAt": int(time.time() * 1000)})
+                            "avgPrice": avg, "stop": stop_r, "target": target_r, "stop0": stop_r, "target0": target_r, "openedAt": int(time.time() * 1000)})
                 return out
             except BinanceError as e:
                 _log("protect-refused", oco, {"code": e.code, "msg": e.message})
@@ -440,6 +455,89 @@ def place_buy(body):
             out["unwound"] = False
             out["protectWhy"] += "; selling it back failed too (" + _explain(e).rstrip(".") + "): close it on Binance"
         return out
+
+
+def move_protection(body):
+    """Move a position's stop (and target): cancel its OCO and place a new one at the new levels.
+    If the new one is refused, the old levels are put back; if even that fails, the coins are sold,
+    so a real position is never left without a stop."""
+    _check_code(body)
+    sym = str(body.get("symbol", "")).upper()
+    if not SYMBOL_RE.match(sym):
+        raise BinanceError("bad_symbol", "Only USDT pairs here.")
+    try:
+        list_id = int(body.get("orderListId"))
+        stop = float(body.get("stop"))
+        target = float(body.get("target"))
+    except (TypeError, ValueError):
+        raise BinanceError("bad_numbers", "The protection's id, a stop and a target are needed.")
+    with _book_lock:
+        pos = next((p for p in _load_book()["open"] if p.get("listId") == list_id and p.get("symbol") == sym), None)
+    if not pos:
+        raise BinanceError("unknown_position", "That position is not in this link's book (it may have closed).")
+    r = rules(sym)
+    px = price_now(sym)
+    if not (0 < stop < px * 0.999):
+        raise BinanceError("stop_above_price", "The new stop (%s) must be below the price (%s); close the position instead." % (fmt(stop, r["tick"]), fmt(px, r["tick"])))
+    if not (target > px * 1.001):
+        raise BinanceError("bad_target", "The target must stay above the price (%s)." % fmt(px, r["tick"]))
+    stop_r, target_r = round_to(stop, r["tick"]), round_to(target, r["tick"])
+    with _order_lock:
+        _pace()
+        lst = _call("GET", "/api/v3/orderList", {"orderListId": list_id}, signed=True)
+        if lst.get("listOrderStatus") == "ALL_DONE":
+            reconcile()
+            return {"ok": True, "symbol": sym, "already": True, "message": "Already closed on Binance by its stop or target."}
+        c = _call("DELETE", "/api/v3/orderList", {"symbol": sym, "orderListId": list_id}, signed=True)
+        _log("move-cancel", {"symbol": sym, "orderListId": list_id}, c)
+        a = _call("GET", "/api/v3/account", {"omitZeroBalances": "true"}, signed=True)
+        free = next((float(b.get("free", 0)) for b in a.get("balances", []) if b.get("asset") == r["base"]), 0.0)
+        qty = floor_to(min(pos["qty"], free), r["step"])
+
+        def oco(st, tg):
+            q = {"symbol": sym, "side": "SELL", "quantity": fmt(qty, r["step"]),
+                 "aboveType": "LIMIT_MAKER", "abovePrice": fmt(tg, r["tick"]),
+                 "belowType": "STOP_LOSS_LIMIT", "belowStopPrice": fmt(st, r["tick"]), "belowPrice": fmt(round_to(st * 0.995, r["tick"]), r["tick"]),
+                 "belowTimeInForce": "GTC", "listClientOrderId": _client_id(body, "m")}
+            res = _call("POST", "/api/v3/orderList/oco", q, signed=True)
+            _log("move-protect", q, res)
+            return res
+
+        def keep(new_list, st, tg, moved):
+            with _book_lock:
+                b = _load_book()
+                for p in b["open"]:
+                    if p.get("listId") == list_id and p.get("symbol") == sym:
+                        p.update({"listId": new_list, "stop": st, "target": tg, "qty": qty})
+                        if moved:
+                            p["moves"] = p.get("moves", 0) + 1
+                _save_book(b)
+
+        try:
+            res = oco(stop_r, target_r)
+            keep(res.get("orderListId"), stop_r, target_r, True)
+            return {"ok": True, "symbol": sym, "orderListId": res.get("orderListId"), "stop": stop_r, "target": target_r, "qty": qty}
+        except BinanceError as e:
+            _log("move-refused", {"symbol": sym, "stop": stop_r, "target": target_r}, {"code": e.code, "msg": e.message})
+            why = _explain(e)
+        try:                                                         # put the old levels back
+            res = oco(pos["stop"], pos["target"])
+            keep(res.get("orderListId"), pos["stop"], pos["target"], False)
+            return {"ok": False, "error": "move_refused", "message": "Binance refused the new stop (" + why.rstrip(".") + "); the old stop and target are back in place.",
+                    "orderListId": res.get("orderListId"), "stop": pos["stop"], "target": pos["target"]}
+        except BinanceError as e2:
+            _log("restore-refused", {"symbol": sym}, {"code": e2.code, "msg": e2.message})
+        sell = None
+        try:                                                         # no stop possible: sell it
+            req = {"symbol": sym, "side": "SELL", "type": "MARKET", "quantity": fmt(qty, r["step"]), "newClientOrderId": _client_id(body, "u"), "newOrderRespType": "FULL"}
+            sell = _call("POST", "/api/v3/order", req, signed=True)
+            _log("unwind", req, sell)
+        except BinanceError as e3:
+            _log("unwind-refused", {"symbol": sym}, {"code": e3.code, "msg": e3.message})
+        got = float(sell.get("cummulativeQuoteQty") or 0) if sell else None
+        _book_close(lambda p: p.get("listId") == list_id, got, "closed" if sell else "unprotected")
+        return {"ok": False, "error": "move_refused", "sold": bool(sell), "got": got,
+                "message": "Binance refused the new stop and the old one: " + ("the coins were sold at the market." if sell else "selling failed too, so the coins are in your account WITHOUT a stop. Close them on Binance.")}
 
 
 def close_position(body):
@@ -650,6 +748,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/order":
                 return self._send(place_buy(body))
+            if path == "/protect":
+                res = move_protection(body)
+                return self._send(res, 200 if res.get("ok") else 409)
             if path == "/close-position":
                 return self._send(close_position(body))
             if path == "/close":
