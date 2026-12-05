@@ -2649,6 +2649,63 @@ html[data-face="tm"] .vnSet p { margin: 6px 0; font-size: 12px; line-height: 1.5
 html[data-face="tm"] .vnSet .vnOk { color: #6fd39a; }
 html[data-face="tm"] .vnSet .vnOff { color: #f0b90b; }
 
+/* Live map, dry run (js/tmlivemap.js) */
+html[data-face="tm"] .lmWrap { display: grid; gap: 14px; }
+html[data-face="tm"] .lmDry { margin: 0; padding: 10px 12px; border-radius: 9px; font-size: 12px; line-height: 1.5; color: #f3dca0; background: rgba(240, 185, 11, .08); border: 1px dashed rgba(240, 185, 11, .45); }
+html[data-face="tm"] .lmSum { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 12px; color: var(--tx2, #b9c0cc); }
+html[data-face="tm"] .lmSum .vnTag { margin-left: 3px; }
+html[data-face="tm"] .lmFind { margin-left: auto; min-width: 200px; padding: 6px 10px; border-radius: 7px; border: 1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.25); color: inherit; font: inherit; }
+html[data-face="tm"] .lmOff { display: inline-grid; place-items: center; font: 800 9px/1 var(--mono, ui-monospace, monospace); font-style: normal; letter-spacing: .06em; padding: 3px 4px 2px; border-radius: 4px; color: #ffd7d7; background: #6b2630; vertical-align: 2px; }
+html[data-face="tm"] .lmBots { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 8px; max-height: 420px; overflow: auto; padding-right: 4px; }
+html[data-face="tm"] .lmBot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 9px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.07); }
+html[data-face="tm"] .lmBot > div { min-width: 0; }
+html[data-face="tm"] .lmBot b { font-size: 12.5px; }
+html[data-face="tm"] .lmBot small { display: block; font-size: 11px; color: var(--tx3, #8a93a3); margin-top: 2px; }
+html[data-face="tm"] .lmBot u { text-decoration: none; font: 700 9px/1 var(--mono, ui-monospace, monospace); letter-spacing: .05em; margin-left: 7px; padding: 2px 5px; border-radius: 4px; vertical-align: 2px; }
+html[data-face="tm"] .lmBot .lmLive { color: #fff; background: #c2304a; }
+html[data-face="tm"] .lmBot .lmShadow { color: #1a1406; background: #e6b84a; }
+html[data-face="tm"] .lmBot .lmNo { color: var(--tx3, #8a93a3); background: rgba(255,255,255,.06); }
+html[data-face="tm"] .lmSeg { display: inline-flex; flex: none; border-radius: 7px; overflow: hidden; border: 1px solid rgba(255,255,255,.12); }
+html[data-face="tm"] .lmSeg button { all: unset; cursor: pointer; padding: 5px 9px; font-size: 11px; color: var(--tx2, #b9c0cc); }
+html[data-face="tm"] .lmSeg button + button { border-left: 1px solid rgba(255,255,255,.1); }
+html[data-face="tm"] .lmSeg button:hover { background: rgba(255,255,255,.06); }
+html[data-face="tm"] .lmSeg button:focus-visible { outline: 2px solid #7fb2ff; outline-offset: -2px; }
+html[data-face="tm"] .lmSeg button.on.lmoff { background: #6b2630; color: #fff; }
+html[data-face="tm"] .lmSeg button.on.lmJM { background: #2f4fa8; color: #fff; }
+html[data-face="tm"] .lmSeg button.on.lmBN { background: #e0a81e; color: #1b1404; font-weight: 700; }
+html[data-face="tm"] .lmSeg button.on.lmboth { background: linear-gradient(90deg, #2f4fa8, #e0a81e); color: #fff; font-weight: 700; text-shadow: 0 1px 1px rgba(0,0,0,.4); }
+html[data-face="tm"] .vnTag.lmPlus { margin-left: 2px; }
+html[data-face="tm"] .lmAll { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--tx2, #b9c0cc); }
+html[data-face="tm"] .lmInst, html[data-face="tm"] .lmLog { padding: 12px 14px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.08); }
+html[data-face="tm"] .lmInst header, html[data-face="tm"] .lmLog header { display: flex; align-items: center; gap: 12px; }
+html[data-face="tm"] .lmInst h4, html[data-face="tm"] .lmLog h4 { margin: 0; font-size: 13px; }
+html[data-face="tm"] .lmLog header span { font-size: 12px; color: var(--tx2, #b9c0cc); }
+html[data-face="tm"] .lmLog header .crBtn { margin-left: auto; }
+html[data-face="tm"] .lmInst p, html[data-face="tm"] .lmEmpty { font-size: 12px; color: var(--tx2, #b9c0cc); margin: 6px 0 8px; }
+html[data-face="tm"] .lmSwitch { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; padding: 3px 4px; border-radius: 6px; }
+html[data-face="tm"] .lmSwitch:focus-visible { outline: 2px solid #7fb2ff; }
+html[data-face="tm"] .lmSwitch i { width: 30px; height: 16px; border-radius: 9px; background: rgba(255,255,255,.18); position: relative; transition: background .2s; }
+html[data-face="tm"] .lmSwitch i::after { content: ''; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform .2s; }
+html[data-face="tm"] .lmInst.on .lmSwitch i { background: #3ca36f; }
+html[data-face="tm"] .lmInst.on .lmSwitch i::after { transform: translateX(14px); }
+html[data-face="tm"] .lmRows { display: grid; gap: 6px; margin-bottom: 10px; }
+html[data-face="tm"] .lmRow { display: grid; grid-template-columns: minmax(120px, 1.2fr) 1fr auto 1.4fr auto; align-items: center; gap: 10px; font-size: 12px; padding: 6px 8px; border-radius: 7px; background: rgba(0,0,0,.18); }
+html[data-face="tm"] .lmInst:not(.on) .lmRow { opacity: .55; }
+html[data-face="tm"] .lmRow small { color: var(--tx3, #8a93a3); }
+html[data-face="tm"] .lmX { all: unset; cursor: pointer; padding: 2px 7px; border-radius: 5px; color: var(--tx3, #8a93a3); }
+html[data-face="tm"] .lmX:hover { background: rgba(255,80,80,.15); color: #ff9a9a; }
+html[data-face="tm"] .lmAdd { display: flex; flex-wrap: wrap; gap: 8px; }
+html[data-face="tm"] .lmAdd select, html[data-face="tm"] .lmAdd input { padding: 6px 8px; border-radius: 7px; border: 1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.3); color: inherit; font: inherit; font-size: 12px; }
+html[data-face="tm"] .lmAdd input { flex: 1; min-width: 200px; }
+html[data-face="tm"] .lmTbl { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 8px; }
+html[data-face="tm"] .lmTbl th { text-align: left; font-weight: 600; color: var(--tx3, #8a93a3); padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,.08); }
+html[data-face="tm"] .lmTbl td { padding: 5px 6px; border-bottom: 1px solid rgba(255,255,255,.04); vertical-align: top; }
+html[data-face="tm"] .lmTbl tr.diff td { background: rgba(240, 185, 11, .07); }
+html[data-face="tm"] .lmTbl tr.diff td:first-child { box-shadow: inset 3px 0 0 #f0b90b; }
+html[data-face="tm"] .lmTbl i.up { color: #3ddc97; font-style: normal; }
+html[data-face="tm"] .lmTbl i.dn { color: #ff6b7a; font-style: normal; }
+html[data-face="tm"] .lmTbl small { color: var(--tx3, #8a93a3); }
+
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @media (max-height: 940px) { #tmDock button { min-height: 44px; gap: 2px; padding: 4px 2px; } #tmDock button svg { width: 19px; height: 19px; } #tmDock .tmLogo { width: 40px; height: 40px; margin-bottom: 4px; } }
