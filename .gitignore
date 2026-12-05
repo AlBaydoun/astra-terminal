@@ -39,3 +39,6 @@ desktop.ini
 npm-debug.log*
 _to_delete/
 research-tools/rdata/
+
+# a Binance key must never be committed (the link keeps it in ~/astra-data, but just in case)
+*binance*key*.json
