@@ -2,8 +2,7 @@
    It talks to the testnet link on this PC (START-BINANCE-TESTNET.bat, http://127.0.0.1:8646), which can
    only reach testnet.binance.vision. You place every order yourself, with three gates:
      1. the session code the link prints in its window (kept in this page's memory only),
-     2. typing the coin's name to confirm,
-     3. the link's own checks: spot BUY only, a stop below and a target above, a ceiling per order.
+     2. the link's own checks: spot BUY only, a stop below and a target above, a ceiling per order.
    Right after a buy, the link protects it with one OCO sell (target + stop). "Close" sells what you hold
    of that coin at market after cancelling its open orders, and needs two presses.
    No bot places anything here (that is step 5). Nothing is saved: no storage key. */
@@ -12,7 +11,7 @@ const BnTestnet = window.BnTestnet = {
   URL: 'http://127.0.0.1:8646',
   h: null, bal: null, ord: null, code: '', last: null, busy: false, arm: '', rule: null,
   mine: new Map(),      // pair -> [{ qty, listId }] (one per buy): what THIS ticket bought, so Close sells only that (memory only)
-  f: { sym: '', usdt: 20, stop: 2, target: 3, confirm: '' },
+  f: { sym: '', usdt: 20, stop: 2, target: 3 },
   esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },
   num(v, d){ if (!Number.isFinite(v)) return '—'; const a = Math.abs(v); return a >= 1000 ? v.toLocaleString('en-US', { maximumFractionDigits: d == null ? 2 : d }) : a >= 1 ? v.toLocaleString('en-US', { maximumFractionDigits: 4 }) : v.toLocaleString('en-US', { maximumSignificantDigits: 6 }); },
   async get(path){ const r = await fetch(this.URL + path, { cache: 'no-store', signal: AbortSignal.timeout(8000) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.message || ('the testnet link answered ' + r.status)); return j; },
@@ -54,12 +53,12 @@ const BnTestnet = window.BnTestnet = {
       '<div class="bntTicket"></div><div class="bntHold"></div><div class="bntBot"></div>';
     b.innerHTML = html; this.paintTicket(); this.paintHold(); if (typeof BnBots !== 'undefined') BnBots.paint(); },
   paintTicket(){ const p = this.panel(), el = p && p.querySelector('.bntTicket'); if (!el) return; const E = s => this.esc(s), f = this.f, L = this.levels(), c = this.coin(f.sym), h = this.h || {};
-    const ready = L && f.usdt > 0 && f.usdt <= (h.maxUsdt || 0) && this.code.length === 6 && f.confirm.trim().toUpperCase() === c && !h.locked && !this.busy;
+    const ready = L && f.usdt > 0 && f.usdt <= (h.maxUsdt || 0) && this.code.length === 6 && !h.locked && !this.busy;
     const field = (k, label, v, extra) => '<label><span>' + label + '</span><input data-bf="' + k + '" value="' + E(v) + '" ' + (extra || '') + '></label>';
     el.innerHTML = '<div class="bntRow">' + field('sym', 'Pair', f.sym, 'spellcheck="false" autocomplete="off" list="bntPairs"') + field('usdt', 'Amount (USDT)', f.usdt, 'type="number" min="1" step="1" inputmode="decimal"') + field('stop', 'Stop % below', f.stop, 'type="number" min="0.2" step="0.1" inputmode="decimal"') + field('target', 'Target % above', f.target, 'type="number" min="0.2" step="0.1" inputmode="decimal"') + '</div>' +
       '<datalist id="bntPairs">' + ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT', 'LTCUSDT', 'ADAUSDT', 'DOGEUSDT'].map(s => '<option value="' + s + '">').join('') + '</datalist>' +
       '<div class="bntLv">' + (this.rule && this.rule.err ? '<span class="bntBadT">' + E(this.rule.err) + '</span>' : L ? '<span>Price now <b>' + this.num(L.price, L.d) + '</b></span><span class="dn">Stop <b>' + this.num(L.stop, L.d) + '</b></span><span class="up">Target <b>' + this.num(L.target, L.d) + '</b></span><span>Risk about <b>' + this.num(f.usdt * f.stop / 100) + ' USDT</b></span>' : '<span>Reading the testnet price…</span>') + '</div>' +
-      '<div class="bntGo"><label><span>Type <b>' + E(c || '?') + '</b> to confirm</span><input data-bf="confirm" value="' + E(f.confirm) + '" autocomplete="off" spellcheck="false"></label><button type="button" class="bntBuy" data-bt="buy" ' + (ready ? '' : 'disabled') + '>' + (this.busy ? 'Sending…' : 'BUY ' + E(c) + ' on the testnet') + '</button></div>' +
+      '<div class="bntGo"><button type="button" class="bntBuy" data-bt="buy" ' + (ready ? '' : 'disabled') + '>' + (this.busy ? 'Sending…' : 'BUY ' + E(c) + ' on the testnet') + '</button></div>' +
       '<p class="bntNote">Spot buys only. Right after it fills, the link places one sell order holding your target and your stop. Testnet prices and fills are Binance’s test market, not the real one.</p>' +
       (this.last ? '<div class="bntLast ' + (this.last.ok ? (this.last.warn ? 'warn' : 'ok') : 'bad') + '">' + this.last.html + '</div>' : ''); },
   paintHold(){ const p = this.panel(), el = p && p.querySelector('.bntHold'); if (!el) return; const E = s => this.esc(s), rows = (this.bal && this.bal.rows) || [], ord = (this.ord && this.ord.rows) || [];
@@ -72,12 +71,11 @@ const BnTestnet = window.BnTestnet = {
     el.innerHTML = h; },
   input(e){ const t = e.target, k = t.dataset && t.dataset.bf; if (!k) return;
     if (k === 'code'){ this.code = t.value.replace(/\D/g, '').slice(0, 6); if (t.value !== this.code) t.value = this.code; return this.refreshButton(); }
-    if (k === 'sym'){ this.f.sym = t.value.trim().toUpperCase(); this.f.confirm = ''; this.rule = null; clearTimeout(this._rt); this._rt = setTimeout(() => this.loadRule(), 400); return this.keepFocus(t, () => this.paintTicket()); }
-    if (k === 'confirm'){ this.f.confirm = t.value; return this.refreshButton(); }
+    if (k === 'sym'){ this.f.sym = t.value.trim().toUpperCase(); this.rule = null; clearTimeout(this._rt); this._rt = setTimeout(() => this.loadRule(), 400); return this.keepFocus(t, () => this.paintTicket()); }
     const v = parseFloat(t.value); this.f[k] = Number.isFinite(v) && v > 0 ? v : 0; this.keepFocus(t, () => this.paintTicket()); },
   keepFocus(t, fn){ const k = t.dataset.bf, pos = t.selectionStart; fn(); const n = this.panel() && this.panel().querySelector('[data-bf="' + k + '"]'); if (n){ n.focus(); try { if (pos != null) n.setSelectionRange(pos, pos); } catch(e){} } },
   refreshButton(){ const p = this.panel(), b = p && p.querySelector('[data-bt="buy"]'); if (!b) return; const f = this.f, h = this.h || {}, L = this.levels();
-    b.disabled = !(L && f.usdt > 0 && f.usdt <= (h.maxUsdt || 0) && this.code.length === 6 && f.confirm.trim().toUpperCase() === this.coin(f.sym) && !h.locked && !this.busy); },
+    b.disabled = !(L && f.usdt > 0 && f.usdt <= (h.maxUsdt || 0) && this.code.length === 6 && !h.locked && !this.busy); },
   click(e){ const b = e.target.closest && e.target.closest('button[data-bt]'); if (!b) return; const v = b.dataset.bt;
     if (v === 'recheck') return this.poll(true);
     if (v === 'site'){ window.open('https://testnet.binance.vision/', '_blank', 'noopener'); return; }
@@ -88,7 +86,6 @@ const BnTestnet = window.BnTestnet = {
   async buy(){ const f = this.f, L = this.levels(), c = this.coin(f.sym); if (!L || this.busy) return;
     this.busy = true; this.paintTicket();
     try { const r = await this.post('/order', { code: this.code, symbol: f.sym, side: 'BUY', usdt: f.usdt, stop: L.stop, target: L.target });
-      this.f.confirm = '';
       this.mine.set(r.symbol, (this.mine.get(r.symbol) || []).concat([{ qty: r.protectedQty || r.qty, listId: r.protected ? r.orderListId : null }]));
       this.say(true, '<b>Bought ' + this.num(r.qty) + ' ' + this.esc(c) + '</b> for ' + this.num(r.spent) + ' USDT (average ' + this.num(r.avgPrice) + ').' + (r.protected ? ' Protected: stop ' + this.num(r.stop) + ', target ' + this.num(r.target) + '.' : ' <b>NOT protected:</b> ' + this.esc(r.protectWhy || '')), !r.protected);
       if (typeof toast === 'function') toast('TESTNET: bought ' + c + (r.protected ? ' with stop and target' : ', but without its stop'), r.protected ? 'ok' : 'warn');
@@ -110,7 +107,7 @@ const BnTestnet = window.BnTestnet = {
   /* ---------- Settings → Binance ---------- */
   settingsHtml(){ const h = this.h, s = !h ? 'Not running' : !h.linked ? 'Running, no working key' : h.locked ? 'Locked (wrong codes)' : 'Ready · ceiling ' + this.num(h.maxUsdt) + ' USDT';
     return '<div class="vnSet bntSet"><h4><i class="bntBadge">TESTNET</i> Trading on Binance’s test exchange (play money)</h4>' +
-      '<p><b>' + this.esc(s) + '.</b> A separate link, START-BINANCE-TESTNET.bat, places spot buys with a stop and a target on testnet.binance.vision only. It cannot reach the real exchange. You place each order yourself, with its session code and by typing the coin’s name. No bot uses it yet.</p>' +
+      '<p><b>' + this.esc(s) + '.</b> A separate link, START-BINANCE-TESTNET.bat, places spot buys with a stop and a target on testnet.binance.vision only. It cannot reach the real exchange. You place each order yourself, with the session code the link shows in its window. No bot uses it yet.</p>' +
       '<button type="button" class="crBtn go" data-bnset="testnet">Open the testnet ticket</button></div>'; },
   init(){ if (this._on) return; this._on = true; this.poll(); setInterval(() => { if (!this.panel()) this.poll(); }, 60000); },
 };
