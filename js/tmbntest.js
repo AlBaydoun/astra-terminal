@@ -11,6 +11,7 @@
 const BnTestnet = window.BnTestnet = {
   URL: 'http://127.0.0.1:8646',
   h: null, bal: null, ord: null, code: '', last: null, busy: false, arm: '', rule: null,
+  mine: new Map(),      // pair -> [{ qty, listId }] (one per buy): what THIS ticket bought, so Close sells only that (memory only)
   f: { sym: '', usdt: 20, stop: 2, target: 3, confirm: '' },
   esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },
   num(v, d){ if (!Number.isFinite(v)) return '—'; const a = Math.abs(v); return a >= 1000 ? v.toLocaleString('en-US', { maximumFractionDigits: d == null ? 2 : d }) : a >= 1 ? v.toLocaleString('en-US', { maximumFractionDigits: 4 }) : v.toLocaleString('en-US', { maximumSignificantDigits: 6 }); },
@@ -50,8 +51,8 @@ const BnTestnet = window.BnTestnet = {
     if (!h.linked){ b.innerHTML = '<p class="bntWarn">The testnet link is running, but no key works yet: ' + E(h.message || '') + '</p>' + steps + '<div class="bntFoot"><button type="button" class="crBtn" data-bt="recheck">Check again</button></div>'; return; }
     let html = (h.stand_in ? '<p class="bntWarn">Connected to a STAND-IN exchange on this PC (tests).</p>' : '') + (h.locked ? '<p class="bntBad"><b>Trading is locked</b> after 5 wrong session codes. Close the testnet window and start it again for a new code.</p>' : '') +
       '<div class="bntCode"><label><span>Session code</span><input type="password" inputmode="numeric" autocomplete="off" maxlength="6" data-bf="code" value="' + E(this.code) + '" placeholder="6 digits from the window"></label><small>Kept only in this page’s memory; gone when you reload. Ceiling: ' + this.num(h.maxUsdt) + ' USDT per order.</small></div>' +
-      '<div class="bntTicket"></div><div class="bntHold"></div>';
-    b.innerHTML = html; this.paintTicket(); this.paintHold(); },
+      '<div class="bntTicket"></div><div class="bntHold"></div><div class="bntBot"></div>';
+    b.innerHTML = html; this.paintTicket(); this.paintHold(); if (typeof BnBots !== 'undefined') BnBots.paint(); },
   paintTicket(){ const p = this.panel(), el = p && p.querySelector('.bntTicket'); if (!el) return; const E = s => this.esc(s), f = this.f, L = this.levels(), c = this.coin(f.sym), h = this.h || {};
     const ready = L && f.usdt > 0 && f.usdt <= (h.maxUsdt || 0) && this.code.length === 6 && f.confirm.trim().toUpperCase() === c && !h.locked && !this.busy;
     const field = (k, label, v, extra) => '<label><span>' + label + '</span><input data-bf="' + k + '" value="' + E(v) + '" ' + (extra || '') + '></label>';
@@ -64,8 +65,9 @@ const BnTestnet = window.BnTestnet = {
   paintHold(){ const p = this.panel(), el = p && p.querySelector('.bntHold'); if (!el) return; const E = s => this.esc(s), rows = (this.bal && this.bal.rows) || [], ord = (this.ord && this.ord.rows) || [];
     const usdt = rows.find(r => r.asset === 'USDT'), coins = rows.filter(r => r.asset !== 'USDT');
     let h = '<h4>Testnet account <small>' + (usdt ? this.num(usdt.free) + ' USDT free' : '') + '</small><button type="button" class="crBtn" data-bt="refresh">Refresh</button></h4>';
-    h += coins.length ? '<table class="bnTbl"><thead><tr><th>Coin</th><th>Free</th><th>In orders</th><th></th></tr></thead><tbody>' + coins.map(r => { const sym = r.asset + 'USDT', armed = this.arm === sym;
-      return '<tr><td><b>' + E(r.asset) + '</b></td><td>' + this.num(r.free) + '</td><td>' + this.num(r.locked) + '</td><td><button type="button" class="bntClose' + (armed ? ' armed' : '') + '" data-bt="close:' + E(sym) + '"' + (this.busy || (this.h && this.h.locked) ? ' disabled' : '') + '>' + (armed ? 'Press again: sell all ' + E(r.asset) + ' at market' : 'Close') + '</button></td></tr>'; }).join('') + '</tbody></table>' : '<p class="bnDim">No coins held besides USDT.</p>';
+    h += coins.length ? '<table class="bnTbl"><thead><tr><th>Coin</th><th>Free</th><th>In orders</th><th></th></tr></thead><tbody>' + coins.map(r => { const sym = r.asset + 'USDT', armed = this.arm === sym, mm = this.mine.get(sym), m = mm && mm.length ? { qty: mm.reduce((a, x) => a + x.qty, 0) } : null;
+      const label = m ? (armed ? 'Press again: sell my ' + this.num(m.qty) + ' ' + E(r.asset) : 'Close mine (' + this.num(m.qty) + ')') : (armed ? 'Press again: sell ALL ' + E(r.asset) + ' at market' : 'Sell all');
+      return '<tr><td><b>' + E(r.asset) + '</b></td><td>' + this.num(r.free) + '</td><td>' + this.num(r.locked) + '</td><td><button type="button" class="bntClose' + (armed ? ' armed' : '') + '" data-bt="close:' + E(sym) + '"' + (this.busy || (this.h && this.h.locked) ? ' disabled' : '') + ' title="' + (m ? 'Cancels the stop and target of what you bought here and sells only that' : 'Cancels this pair’s open orders and sells every free ' + E(r.asset) + ', including coins the testnet gave you') + '">' + label + '</button></td></tr>'; }).join('') + '</tbody></table>' : '<p class="bnDim">No coins held besides USDT.</p>';
     if (ord.length) h += '<h4>Open orders</h4><table class="bnTbl"><thead><tr><th>Pair</th><th>Type</th><th>Price</th><th>Stop</th><th>Qty</th></tr></thead><tbody>' + ord.map(o => '<tr><td>' + E(o.symbol) + '</td><td>' + E(o.type === 'LIMIT_MAKER' ? 'target' : o.type === 'STOP_LOSS_LIMIT' ? 'stop' : o.type) + '</td><td>' + this.num(+o.price) + '</td><td>' + (+o.stopPrice > 0 ? this.num(+o.stopPrice) : '—') + '</td><td>' + this.num(+o.origQty) + '</td></tr>').join('') + '</tbody></table>';
     el.innerHTML = h; },
   input(e){ const t = e.target, k = t.dataset && t.dataset.bf; if (!k) return;
@@ -87,11 +89,18 @@ const BnTestnet = window.BnTestnet = {
     this.busy = true; this.paintTicket();
     try { const r = await this.post('/order', { code: this.code, symbol: f.sym, side: 'BUY', usdt: f.usdt, stop: L.stop, target: L.target });
       this.f.confirm = '';
+      this.mine.set(r.symbol, (this.mine.get(r.symbol) || []).concat([{ qty: r.protectedQty || r.qty, listId: r.protected ? r.orderListId : null }]));
       this.say(true, '<b>Bought ' + this.num(r.qty) + ' ' + this.esc(c) + '</b> for ' + this.num(r.spent) + ' USDT (average ' + this.num(r.avgPrice) + ').' + (r.protected ? ' Protected: stop ' + this.num(r.stop) + ', target ' + this.num(r.target) + '.' : ' <b>NOT protected:</b> ' + this.esc(r.protectWhy || '')), !r.protected);
       if (typeof toast === 'function') toast('TESTNET: bought ' + c + (r.protected ? ' with stop and target' : ', but without its stop'), r.protected ? 'ok' : 'warn');
     } catch(e){ this.say(false, '<b>Not placed.</b> ' + this.esc(e.message)); if (e.code === 'bad_code' || e.code === 'locked') this.poll(); }
     this.busy = false; await this.load(); this.paintTicket(); this.paintHold(); this.loadRule(); },
   async closePair(sym){ if (this.busy) return; this.busy = true; this.paintHold();
+    const m = this.mine.get(sym);
+    if (m && m.length){ try { let sold = 0, got = 0, msg = '';
+        for (const one of m){ const x = await this.post('/close-position', { code: this.code, symbol: sym, qty: one.qty, orderListId: one.listId }); sold += x.sold || 0; got += x.got || 0; if (x.message) msg = x.message; }
+        this.mine.delete(sym); this.say(true, sold > 0 ? '<b>Closed yours:</b> sold ' + this.num(sold) + ' ' + this.esc(this.coin(sym)) + ' for ' + this.num(got) + ' USDT.' : this.esc(msg || 'Nothing left to sell.'));
+      } catch(e){ this.say(false, '<b>Not closed.</b> ' + this.esc(e.message)); if (e.code === 'bad_code' || e.code === 'locked') this.poll(); }
+      this.busy = false; await this.load(); this.paintHold(); return; }
     try { const r = await this.post('/close', { code: this.code, symbol: sym });
       this.say(true, r.sold > 0 ? '<b>Closed ' + this.esc(this.coin(sym)) + ':</b> sold ' + this.num(r.sold) + ' for ' + this.num(r.got) + ' USDT' + (r.cancelled ? ', ' + r.cancelled + ' open order' + (r.cancelled === 1 ? '' : 's') + ' cancelled' : '') + '.' : this.esc(r.message || 'Nothing to sell.') + (r.cancelled ? ' ' + r.cancelled + ' open order(s) cancelled.' : ''));
       if (typeof toast === 'function') toast('TESTNET: ' + this.coin(sym) + ' closed', 'ok');

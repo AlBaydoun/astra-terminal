@@ -2741,6 +2741,21 @@ html[data-face="tm"] .bntBadge, .bntBadge { display: inline-block; font: 800 9px
 .bntClose:focus-visible { outline: 2px solid #fff; }
 .bntFoot { display: flex; gap: 8px; flex-wrap: wrap; }
 .bntSet { border-color: rgba(240,185,11,.5); }
+.bntBot h4 { display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; font-size: 12.5px; flex-wrap: wrap; }
+.bntBot h4 small { color: var(--tx2, #b9c0cc); font-weight: 400; }
+.bntBot .bnbOn { color: #3ddc97; letter-spacing: .05em; }
+.bnbRow { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+.bnbRow label { flex: 1; min-width: 110px; }
+.bnbRow select { padding: 7px 9px; border-radius: 7px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.3); color: inherit; font: inherit; font-size: 12px; }
+.bnbStop { border-color: rgba(255,107,122,.6) !important; color: #ffb3bb !important; }
+.bnbLog { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 3px; max-height: 170px; overflow: auto; font-size: 11.5px; }
+.bnbLog li { padding: 4px 8px; border-radius: 6px; background: rgba(255,255,255,.03); border-left: 3px solid rgba(255,255,255,.15); }
+.bnbLog li time { color: var(--tx3, #8a93a3); margin-right: 7px; font-family: var(--mono, ui-monospace, monospace); }
+.bnbLog li.buy, .bnbLog li.start { border-left-color: #3ddc97; }
+.bnbLog li.close { border-left-color: #7fb2ff; }
+.bnbLog li.warn { border-left-color: #f0b90b; }
+.bnbLog li.fail { border-left-color: #ff6b7a; }
+
 
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }

@@ -16,7 +16,9 @@ How it is kept under your control, the way MetaTrader trading is:
     and every buy needs a stop below and a target above the price: right after the buy fills,
     the link protects the coins with one OCO sell order (target as a limit, stop as a
     stop-limit), so a position is never left open without its stop
-  - "close" cancels that pair's open orders and sells the coins at market
+  - "close" cancels that pair's open orders and sells the coins at market (your ticket); a bot's exit
+    ("/close-position") cancels only its own OCO and sells only what that bot bought, or nothing if
+    its stop or target already filled
   - every order and its answer goes to astra-data/binance-testnet-orders.jsonl (no key in it)
 
 Run: START-BINANCE-TESTNET.bat (or python astra_binance_testnet.py). Port 8646.
@@ -272,7 +274,7 @@ def place_buy(body):
     limit_r = round_to(stop_r * 0.995, r["tick"])                     # the stop-limit's limit, a little lower so it fills
     with _order_lock:
         _pace()
-        tag = "astra-" + secrets.token_hex(6)
+        tag = _client_id(body, "b")
         req = {"symbol": sym, "side": "BUY", "type": "MARKET", "quoteOrderQty": ("%.8f" % usdt).rstrip("0").rstrip("."), "newClientOrderId": tag, "newOrderRespType": "FULL"}
         try:
             buy = _call("POST", "/api/v3/order", req, signed=True)
@@ -293,7 +295,7 @@ def place_buy(body):
         oco = {"symbol": sym, "side": "SELL", "quantity": fmt(qty, r["step"]),
                "aboveType": "LIMIT_MAKER", "abovePrice": fmt(target_r, r["tick"]),
                "belowType": "STOP_LOSS_LIMIT", "belowStopPrice": fmt(stop_r, r["tick"]), "belowPrice": fmt(limit_r, r["tick"]),
-               "belowTimeInForce": "GTC", "listClientOrderId": tag + "-oco"}
+               "belowTimeInForce": "GTC", "listClientOrderId": tag[:32] + "-oco"}
         try:
             prot = _call("POST", "/api/v3/orderList/oco", oco, signed=True)
             _log("protect", oco, prot)
@@ -302,6 +304,66 @@ def place_buy(body):
             _log("protect-refused", oco, {"code": e.code, "msg": e.message})
             out["protectWhy"] = "The coins were bought, but the testnet refused the stop and target: " + _explain(e).rstrip(".") + ". Close it or set them on the testnet site."
         return out
+
+
+def close_position(body):
+    """Close ONE position a bot opened: if its stop or target already filled on the testnet, sell nothing;
+    otherwise cancel only its own OCO and sell only the quantity it bought (never coins it did not buy)."""
+    _check_code(body)
+    sym = str(body.get("symbol", "")).upper()
+    if not SYMBOL_RE.match(sym):
+        raise BinanceError("bad_symbol", "Only USDT pairs can be closed here.")
+    try:
+        qty_in = float(body.get("qty"))
+        list_id = int(body.get("orderListId")) if body.get("orderListId") not in (None, "") else None
+    except (TypeError, ValueError):
+        raise BinanceError("bad_numbers", "A quantity (and the protection's id) are needed.")
+    if not (qty_in > 0 and math.isfinite(qty_in)):
+        raise BinanceError("bad_numbers", "The quantity must be above zero.")
+    r = rules(sym)
+    with _order_lock:
+        _pace()
+        if list_id is not None:
+            lst = _call("GET", "/api/v3/orderList", {"orderListId": list_id}, signed=True)
+            legs = []
+            for o in lst.get("orders", []):
+                try:
+                    legs.append(_call("GET", "/api/v3/order", {"symbol": sym, "orderId": o.get("orderId")}, signed=True))
+                except BinanceError:
+                    pass
+            done = [x for x in legs if x.get("status") == "FILLED"]
+            if done:
+                d = done[0]
+                return {"ok": True, "symbol": sym, "sold": 0, "already": True, "by": "target" if d.get("type") == "LIMIT_MAKER" else "stop",
+                        "message": "Already closed on the testnet by its %s." % ("target" if d.get("type") == "LIMIT_MAKER" else "stop")}
+            if lst.get("listOrderStatus") != "ALL_DONE":
+                try:
+                    c = _call("DELETE", "/api/v3/orderList", {"symbol": sym, "orderListId": list_id}, signed=True)
+                    _log("cancel-protection", {"symbol": sym, "orderListId": list_id}, c)
+                except BinanceError as e:
+                    if e.code != -2011:
+                        _log("cancel-refused", {"symbol": sym, "orderListId": list_id}, {"code": e.code, "msg": e.message})
+                        raise
+        a = _call("GET", "/api/v3/account", {"omitZeroBalances": "true"}, signed=True)
+        free = next((float(b.get("free", 0)) for b in a.get("balances", []) if b.get("asset") == r["base"]), 0.0)
+        qty = floor_to(min(qty_in, free), r["step"])
+        px = price_now(sym)
+        if qty < r["minQty"] or qty <= 0 or (r["minNotional"] and qty * px < r["minNotional"]):
+            return {"ok": True, "symbol": sym, "sold": 0, "message": "Nothing left of this position to sell."}
+        req = {"symbol": sym, "side": "SELL", "type": "MARKET", "quantity": fmt(qty, r["step"]), "newClientOrderId": _client_id(body, "x"), "newOrderRespType": "FULL"}
+        try:
+            sell = _call("POST", "/api/v3/order", req, signed=True)
+        except BinanceError as e:
+            _log("close-refused", req, {"code": e.code, "msg": e.message})
+            raise
+        _log("close-position", req, sell)
+        return {"ok": True, "symbol": sym, "sold": float(sell.get("executedQty") or 0), "got": float(sell.get("cummulativeQuoteQty") or 0), "orderId": sell.get("orderId")}
+
+
+def _client_id(body, kind):
+    """astra-<bot>-<kind>-<random>, at most 36 characters, so each order shows which bot it came from."""
+    t = re.sub(r"[^A-Za-z0-9_]", "", str(body.get("tag") or ""))[:12]
+    return ("astra-" + (t + "-" if t else "") + kind + "-" + secrets.token_hex(5))[:36]
 
 
 def close_pair(body):
@@ -438,6 +500,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/order":
                 return self._send(place_buy(body))
+            if path == "/close-position":
+                return self._send(close_position(body))
             if path == "/close":
                 return self._send(close_pair(body))
             return self._send({"error": "not_found"}, 404)
