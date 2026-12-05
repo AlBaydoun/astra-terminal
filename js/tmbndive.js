@@ -114,6 +114,44 @@ const BnDive = {
       ${R.open.map(p => `<div class="lvAcctRow"><span>BUY ${E(this.num(p.qty))} ${E(p.coin)} · ${E(this.num(p.value))} USDT · still open</span><span class="dim2">${E(String(p.comment || '').replace(/^ASTRA\s*/, ''))}</span><b class="${p.profitUsdt >= 0 ? 'up' : 'down'}">${s(p.profitUsdt || 0)} USDT</b></div>`).join('')}
       <div class="lvAcctRow"><span class="dim2">${today.length} Binance trade${today.length === 1 ? '' : 's'} closed today${R.open.length ? ' · open ' + s(fl) + ' USDT' : ''}</span><span></span><b class="${net >= 0 ? 'up' : 'down'}">${s(net)} USDT</b></div></div>`; },
 
+  /* ---------- the scorecard (LiveScore) and the board (LiveBoard) ----------
+     A Binance spot buy has no leverage: all of what it cost is your own money (margin = value),
+     and its size is coins, not lots. Their own code is left as it is; this works on what they return. */
+  coinOf(ticket){ const d = typeof LiveDive !== 'undefined' && LiveDive.data, k = String(ticket);
+    const t = d && ((d.trades || []).find(x => x.ticket === k) || (d.open || []).find(x => x.ticket === k));
+    return t && t.venue === 'BN' ? t : null; },
+  /* "0.00199 lots · #-888465504771" -> "0.00199 BTC · Binance spot · #-888465504771" (Binance tickets are the negative ones) */
+  fixLots(h){ return typeof h !== 'string' ? h : h.replace(/([0-9][0-9.e+-]*) lots? · #(-\d+)/g, (m, q, tk) => { const t = this.coinOf(tk);
+      return t ? this.num(+t.qty) + ' ' + (t.coin || String(t.broker || '').replace(/USDT$/, '')) + ' · Binance spot, no leverage · #' + tk : m; }); },
+  wrapScore(){ const Z = this; let done = 0;
+    if (typeof LiveScore !== 'undefined' && LiveScore.stake && !LiveScore.stake._bn){ const L = LiveScore, s0 = L.stake;
+      L.stake = function(t){ const k = s0.apply(this, arguments); if (t && t.venue === 'BN') k.margin = k.value; return k; }; L.stake._bn = true;
+      for (const fn of ['tradeRows', 'view']) if (typeof L[fn] === 'function'){ const f0 = L[fn]; L[fn] = function(){ return Z.fixLots(f0.apply(this, arguments)); }; }
+      const v0 = L.view; L.view = function(){ const h = v0.apply(this, arguments), d = typeof LiveDive !== 'undefined' && LiveDive.data;
+        const bn = d && ((d.trades || []).some(t => t.venue === 'BN') || (d.open || []).some(p => p.venue === 'BN'));
+        return bn && typeof h === 'string' ? h.replace('<b>At risk</b> — what hitting the stop would have cost.</p>', '<b>At risk</b> — what hitting the stop would have cost. <b>Binance</b> trades are spot: put to work = the USDT the coins cost, and all of it is your own money, so their margin is that full amount (no lots, no leverage).</p>') : h; };
+      /* open positions: the board's own sum divides every value by MetaTrader's leverage, a Binance row is counted in full */
+      const o0 = L.openNow; L.openNow = function(){ const d = typeof LiveDive !== 'undefined' && LiveDive.data, open = (d && d.open) || [];
+        if (!open.some(p => p.venue === 'BN')) return o0.apply(this, arguments);
+        return Z.fixLots(Z.openNow(this, open)); };
+      done++; }
+    if (typeof LiveBoard !== 'undefined' && LiveBoard.cellDetail && !LiveBoard.cellDetail._bn){ const c0 = LiveBoard.cellDetail;
+      LiveBoard.cellDetail = function(){ return Z.fixLots(c0.apply(this, arguments)); }; LiveBoard.cellDetail._bn = true; done++; }
+    return done === 2; },
+  openNow(L, open){ const lev = L.leverage(), E = s => this.esc(s); let tv = 0, tm = 0, tr = 0, tf = 0;
+    const rows = open.map(p => { const bn = p.venue === 'BN', pv = bn ? (this.B() ? this.B().fx().rate : 1) : LiveDive.pointValue(p.sym, p.broker);
+      const value = pv > 0 && p.entry > 0 ? Math.abs(p.lots * pv * p.entry) : 0, margin = bn ? value : lev > 0 ? value / lev : 0, risk = pv > 0 && p.sl > 0 ? Math.abs(p.entry - p.sl) * p.lots * pv : 0;
+      tv += value; tm += margin; tr += risk; tf += p.floating || 0;
+      return `<div class="lscTr" title="${E(p.lots + ' lot' + (p.lots === 1 ? '' : 's') + ' · #' + p.ticket)}"><span class="dim2">${new Date(p.entryTime).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+        <span><b class="${p.dir > 0 ? 'up' : 'down'}">${p.dir > 0 ? 'BUY' : 'SELL'}</b> ${E(baseAsset(p.sym))}${bn ? ' <i class="bnVenueTag">Binance</i>' : ''} <small class="dim2">${E(L.groupName('bot', p.bot))}</small></span>
+        <span><b>${L.amt(value)}</b></span><span class="dim2">${margin > 0 ? fmtNum(margin) : '—'}</span>
+        <span>${risk > 0 ? fmtNum(risk) : '<i class="down">no stop</i>'}</span>
+        <span><b class="${p.floating >= 0 ? 'up' : 'down'}">${L.money(p.floating || 0)}</b></span><span></span><span></span></div>`; }).join('');
+    return `<div class="lscOpen"><h4>Money working right now · ${open.length} open position${open.length === 1 ? '' : 's'}</h4>
+      ${L.TR_HEAD.replace('Closed', 'Opened').replace('<span>Result</span>', '<span>Open result</span>')}
+      ${rows}
+      <div class="lscTr total"><span>Together</span><span></span><span><b>${L.amt(tv)}</b></span><span>${tm > 0 ? fmtNum(tm) : '—'}</span><span>${L.amt(tr)}</span><span><b class="${tf >= 0 ? 'up' : 'down'}">${L.money(tf)}</b></span><span></span><span></span></div></div>`; },
+
   /* ---------- Trade Replay and Info: Autopsy's list of closed trades ---------- */
   wrapAutopsy(){ if (typeof Autopsy === 'undefined' || !Autopsy.collect || Autopsy.collect._bn) return false; const A = Autopsy, Z = this, c0 = A.collect;
     A.collect = async function(){ const out = await c0.apply(this, arguments);
@@ -126,7 +164,7 @@ const BnDive = {
     A.collect._bn = true; return true; },
 
   init(){ if (this._on) return; this._on = true; let n = 0;
-    const all = () => { const a = this.wrapDive() || (typeof LiveDive !== 'undefined' && LiveDive.build._bn), b = this.wrapAutopsy() || (typeof Autopsy !== 'undefined' && Autopsy.collect._bn); return a && b; };
+    const all = () => { const a = this.wrapDive() || (typeof LiveDive !== 'undefined' && LiveDive.build._bn), b = this.wrapAutopsy() || (typeof Autopsy !== 'undefined' && Autopsy.collect._bn), c = this.wrapScore() || (typeof LiveScore !== 'undefined' && LiveScore.stake._bn && typeof LiveBoard !== 'undefined' && LiveBoard.cellDetail._bn); return a && b && c; };
     if (!all()){ const w = setInterval(() => { if (all() || ++n > 120) clearInterval(w); }, 500); } },
 };
 if (document.readyState !== 'loading') BnDive.init(); else document.addEventListener('DOMContentLoaded', () => BnDive.init());
