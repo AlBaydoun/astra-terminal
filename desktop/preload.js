@@ -8,5 +8,6 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('astraDesktop', {
   version: process.versions.electron,
   platform: process.platform,
-  restart: () => ipcRenderer.send('astra-restart'),   /* close and reopen ASTRA (Settings → Start & links) */
+  /* close and reopen ASTRA (Settings → Start & links). Fails when the running copy started before this existed. */
+  restart: () => ipcRenderer.invoke('astra-restart'),
 });

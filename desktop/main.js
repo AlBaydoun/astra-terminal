@@ -78,7 +78,7 @@ async function restart(){
   setTimeout(() => app.exit(0), 8000);   /* a window that will not close does not stop the restart */
 }
 /* only ASTRA's own pages may ask */
-ipcMain.on('astra-restart', e => { const u = (e.senderFrame && e.senderFrame.url) || ''; if (u.startsWith(URL_BASE)) restart(); });
+ipcMain.handle('astra-restart', e => { const u = (e.senderFrame && e.senderFrame.url) || ''; if (!u.startsWith(URL_BASE)) return false; setTimeout(restart, 50); return true; });
 
 /* ---------- links that lead outside ASTRA ----------
    Only web addresses (http / https) are handed to the real browser; anything else (file:, other

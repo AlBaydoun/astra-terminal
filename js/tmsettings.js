@@ -110,7 +110,7 @@ const TmSettings = window.TmSettings = {
       h.addEventListener('click', e => this.click(e)); h.addEventListener('change', e => { const z = e.target.closest('[data-tz]'); if (z && z.value && typeof Clock !== 'undefined'){ Clock.set({ zone: z.value }); this.paintTime(); if (typeof toast === 'function') toast('Every page now shows ' + Clock.name(), 'ok'); return; } const s = e.target.closest('[data-s^="power:"]'); if (s) this.power(s.dataset.s.slice(6), s); });
       h.addEventListener('input', e => { if (e.target.id === 'crFind'){ this.q = e.target.value; this.apply(); } });
       h.addEventListener('scroll', () => { const secs = [...h.querySelectorAll('.crSec')], top = h.getBoundingClientRect().top + 90; let cur = secs[0]; for (const s of secs) if (s.getBoundingClientRect().top <= top) cur = s; if (h.scrollTop + h.clientHeight >= h.scrollHeight - 4) cur = secs[secs.length - 1]; if (cur) this.mark(cur.id); }, { passive: true }); }
-    h.hidden = false; this.host = h; this.paint(true);
+    h.hidden = false; this.host = h; this.dragInit(); this.paint(true);
     clearInterval(this.timer); this.timer = setInterval(() => { if (this.host && this.host.isConnected && !this.host.hidden && this.host.offsetParent !== null && !document.hidden) this.paint(); }, 5000); },
   mark(id){ const nav = this.host.querySelector('.crNav'); if (!nav) return; let on = null; nav.querySelectorAll('[data-s]').forEach(x => { const m = x.dataset.s === 'go:' + id; x.classList.toggle('on', m); if (m) on = x; }); const bar = nav.querySelector('.crNavBar'); if (bar && on){ bar.style.transform = 'translateY(' + on.offsetTop + 'px)'; bar.style.height = on.offsetHeight + 'px'; } },
   NAV: [['crRun', 'Start & links', 'open MetaTrader, links, all at once'], ['crBots', 'Bots on / off', 'switch, pause, reset'], ['crLook', 'Look & motion', 'Classic look, panel, motion'], ['crTime', 'Time & clock', 'one clock for every page'], ['crConn', 'Connections', 'MetaTrader, prices, sync'], ['crBn', 'Binance', 'read-only key, balances'], ['crMap', 'Live map', 'which platform trades each bot'], ['crSafe', 'Safety', 'what the live desk is set to'], ['crStore', 'Storage', 'what is kept on this computer'], ['crKeys', 'Shortcuts', 'every key'], ['crMenu', 'Bot menu', 'pages in All bots']],
@@ -248,7 +248,7 @@ const TmSettings = window.TmSettings = {
     ord.forEach((id, i) => { const s = main.querySelector(':scope > #' + id); if (!s) return; main.appendChild(s); const f = fold.has(id); s.classList.toggle('fold', f);
       const head = s.querySelector(':scope > .crSecHead'); if (!head) return; const h3 = head.querySelector('h3'); if (h3){ h3.dataset.s = 'sec:fold:' + id; h3.title = f ? 'Unfold this section' : 'Fold this section'; }
       let c = head.querySelector(':scope > .crSecCtl'); if (!c){ c = document.createElement('span'); c.className = 'crSecCtl'; head.appendChild(c); }
-      c.innerHTML = '<button type="button" data-s="sec:up:' + id + '" title="Move this section up"' + (i ? '' : ' disabled') + '>▲</button>' +
+      c.innerHTML = '<button type="button" class="crGrip" title="Drag to move this section (or drag its title)" aria-label="Drag to move">⠿</button><button type="button" data-s="sec:up:' + id + '" title="Move this section up"' + (i ? '' : ' disabled') + '>▲</button>' +
         '<button type="button" data-s="sec:down:' + id + '" title="Move this section down"' + (i < ord.length - 1 ? '' : ' disabled') + '>▼</button>' +
         '<button type="button" class="crFoldB" data-s="sec:fold:' + id + '" title="' + (f ? 'Unfold' : 'Fold') + ' this section" aria-expanded="' + !f + '">' + (f ? '▸' : '▾') + '</button>';
       const b = nav && nav.querySelector(':scope > [data-s="go:' + id + '"]'); if (b){ nav.appendChild(b); b.classList.toggle('folded', f); } });
@@ -263,6 +263,51 @@ const TmSettings = window.TmSettings = {
     if (!this.calm()) secs.forEach(x => { const d = before.get(x) - x.getBoundingClientRect().top; if (!d) return; x.style.transition = 'none'; x.style.transform = 'translateY(' + d + 'px)'; x.getBoundingClientRect(); x.style.transition = 'transform .45s cubic-bezier(.2,.9,.25,1)'; x.style.transform = ''; setTimeout(() => { x.style.transition = ''; }, 500); });
     const top = s.getBoundingClientRect().top - h.getBoundingClientRect().top; if (top < 0 || top > h.clientHeight - 80) this.scrollTo(h, s);
     const b = s.querySelector('[data-s="sec:' + act + ':' + id + '"]'); if (b && !b.disabled) b.focus({ preventScroll: true }); },
+  /* ---------- drag a section (by its title bar or ⠿) or a menu item on the left to move it ----------
+     While a section is dragged every section shrinks to its title, so a long one is as easy to carry as a short one.
+     Esc puts everything back. */
+  dragInit(){ const h = this.host; if (!h || h._drag) return; h._drag = 1;
+    h.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || this.dg) return;
+      const grip = e.target.closest('.crGrip'), head = e.target.closest('.crMain > .crSec > .crSecHead'), nb = e.target.closest('.crNav > button[data-s^="go:"]');
+      if (!head && !nb) return;
+      if (head && !grip && e.target.closest('button, input, select, textarea, a, label, [contenteditable]')) return;
+      if (nb && /column/.test(getComputedStyle(nb.parentElement).gridAutoFlow)) return;   /* the menu runs sideways in a narrow window */
+      const kind = head ? 'sec' : 'nav', el = head ? head.parentElement : nb, y0 = e.clientY;
+      if (grip) e.preventDefault();
+      let started = false;
+      const stop = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); window.removeEventListener('keydown', key, true); };
+      const mv = ev => { if (!started){ if (Math.abs(ev.clientY - y0) < (grip ? 2 : 6)) return; started = true; this.dragBegin(kind, el, ev); } this.dragMove(ev); };
+      const up = () => { stop(); if (!started) return; this.dragEnd(true);
+        const kill = c => { c.stopPropagation(); c.preventDefault(); }; window.addEventListener('click', kill, true); setTimeout(() => window.removeEventListener('click', kill, true), 0); };
+      const key = ev => { if (ev.key !== 'Escape' || !started) return; ev.preventDefault(); ev.stopPropagation(); stop(); this.dragEnd(false); };
+      window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); window.addEventListener('keydown', key, true);
+    }); },
+  dragItems(){ const d = this.dg; return d.kind === 'sec' ? [...d.cont.children].filter(x => x.classList.contains('crSec')) : [...d.cont.querySelectorAll(':scope > button[data-s^="go:"]')]; },
+  dragBegin(kind, el, ev){ const h = this.host, cont = kind === 'sec' ? h.querySelector('.crMain') : h.querySelector('.crNav');
+    this.dg = { kind, el, cont, ty: 0 };
+    try { window.getSelection().removeAllRanges(); } catch(e){}
+    h.classList.add('crDragAny');
+    if (kind === 'sec'){ cont.classList.add('crDragMode'); const r = el.getBoundingClientRect(); h.scrollTop += r.top - (ev.clientY - 22); }
+    el.style.transition = 'none'; el.classList.add('crDragging');
+    this.dg.grab = ev.clientY - el.getBoundingClientRect().top; },
+  dragMove(ev){ const d = this.dg; if (!d) return; const h = this.host;
+    if (d.kind === 'sec'){ const r = h.getBoundingClientRect(); if (ev.clientY < r.top + 50) h.scrollTop -= 14; else if (ev.clientY > r.bottom - 50) h.scrollTop += 14; }
+    const items = this.dragItems(), others = items.filter(x => x !== d.el);
+    let before = null; for (const x of others){ const r = x.getBoundingClientRect(); if (ev.clientY < r.top + r.height / 2){ before = x; break; } }
+    const next = items[items.indexOf(d.el) + 1] || null;
+    if (before !== next){
+      const tops = new Map(others.map(x => [x, x.getBoundingClientRect().top]));
+      if (before) d.cont.insertBefore(d.el, before); else d.cont.insertBefore(d.el, (items[items.length - 1] || d.el).nextSibling);
+      if (!this.calm()) others.forEach(x => { const dy = tops.get(x) - x.getBoundingClientRect().top; if (!dy) return; x.style.transition = 'none'; x.style.transform = 'translateY(' + dy + 'px)'; x.getBoundingClientRect(); x.style.transition = 'transform .22s cubic-bezier(.2,.9,.25,1)'; x.style.transform = ''; setTimeout(() => { x.style.transition = ''; }, 260); });
+    }
+    const nat = d.el.getBoundingClientRect().top - d.ty; d.ty = ev.clientY - d.grab - nat; d.el.style.transform = 'translateY(' + d.ty + 'px)'; },
+  dragEnd(keep){ const d = this.dg; if (!d) return; this.dg = null; const h = this.host;
+    if (keep) this.secWrite(this.SEC_KEY, this.dragItems.call({ dg: d }).map(x => d.kind === 'sec' ? x.id : x.dataset.s.slice(3)));
+    d.el.classList.remove('crDragging'); d.el.style.transform = ''; d.el.style.transition = '';
+    h.classList.remove('crDragAny'); const main = h.querySelector('.crMain'); if (main) main.classList.remove('crDragMode');
+    this.arrange();
+    if (d.kind === 'sec') this.scrollTo(h, d.el); },
   click(e){ const b = e.target.closest('[data-s]'); if (!b || !this.host.contains(b) || b.matches('input')) return; const i = b.dataset.s.indexOf(':'), k = b.dataset.s.slice(0, i), v = b.dataset.s.slice(i + 1), redraw = () => { this._offCache = {}; this.paint(true); };
     if (k === 'go'){ if (this.folded().has(v)) this.secAct('fold', v); this.scrollTo(this.host, this.host.querySelector('#' + v)); this.mark(v); }
     else if (k === 'sec'){ const j = v.indexOf(':'); this.secAct(v.slice(0, j), v.slice(j + 1)); }

@@ -2791,6 +2791,17 @@ html[data-face="tm"] .lmForce .lmArm { background: #c2304a !important; color: #f
 @media (max-width: 1100px) { .crNavFold { margin: 0; flex-direction: column; justify-content: center; gap: 4px; } .crNav .crNavFold button { flex: 0 0 auto; white-space: nowrap; } }
 .crNav button.folded b { color: #6F7E9C; } .crNav button.folded b::after { content: ' ▸'; font-size: 10px; color: #5D6C8A; }
 
+/* Settings: dragging a section or a menu item */
+.crMain > .crSec > .crSecHead { cursor: grab; user-select: none; } .crSecCtl .crGrip { cursor: grab; font-size: 13px; letter-spacing: -1px; }
+.crSecHead { padding-right: 146px; }
+.crDragAny, .crDragAny * { cursor: grabbing !important; user-select: none !important; }
+.crMain.crDragMode > .crSec { padding-top: 15px; padding-bottom: 15px; } .crMain.crDragMode > .crSec .crSecCtl { top: 11px; }
+.crMain.crDragMode > .crSec > :not(.crSecHead) { display: none !important; }
+.crMain.crDragMode > .crSec > .crSecHead { margin-bottom: 0; } .crMain.crDragMode > .crSec > .crSecHead p, .crMain.crDragMode > .crSec > .crSecHead > .crBtn { display: none; }
+.crSec.crDragging { z-index: 5; border-color: rgba(79,216,247,.6); background: linear-gradient(180deg, rgba(26,42,70,.98), rgba(14,24,42,.98)); box-shadow: 0 22px 44px rgba(0,0,0,.55), 0 0 0 1px rgba(79,216,247,.35), 0 0 30px rgba(79,216,247,.18); }
+.crNav > button.crDragging { z-index: 5; background: rgba(79,216,247,.14); box-shadow: 0 10px 24px rgba(0,0,0,.5), 0 0 0 1px rgba(79,216,247,.5); }
+.crNav > button[data-s^="go:"] { touch-action: none; } .crMain > .crSec > .crSecHead { touch-action: pan-y; }
+
 /* Settings → Start & links (js/tmlaunch.js) */
 .lrTop { display: flex; flex-wrap: wrap; gap: 14px; align-items: stretch; margin-bottom: 14px; }
 .lrAll { flex: 1 1 420px; display: grid; gap: 4px; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(126,156,224,.16); background: linear-gradient(135deg, rgba(79,216,247,.07), rgba(14,22,38,.6) 55%, rgba(255,107,122,.06)); }

@@ -31,7 +31,11 @@ const Launch = {
     if (!sure && (id === 'allReal' || id === 'bnLive' || id === 'bridgeLive' || id === 'restart') && (this.ask !== id || Date.now() - this.askAt > 6000)){
       this.ask = id; this.askAt = Date.now(); this.paint(); setTimeout(() => { if (this.ask === id){ this.ask = ''; this.paint(); } }, 6000); return; }
     if (id === 'restart'){ if (!this.canRestart()) return; this.ask = ''; this.busy = id; this.msg = 'ASTRA is restarting. It is back in a few seconds.'; this.msgOk = true; this.paint();
-      setTimeout(() => window.astraDesktop.restart(), 400); return; }
+      const no = 'This copy of ASTRA was started before the Restart button existed, so it cannot restart itself. Close ASTRA and open it again yourself this once; after that the button works.';
+      const fail = why => { if (this.busy !== 'restart') return; this.busy = ''; this.msg = why; this.msgOk = false; this.paint(); };
+      setTimeout(() => { let p; try { p = window.astraDesktop.restart(); } catch(e){ return fail(no); }
+        Promise.resolve(p).then(ok => { if (ok === false) fail('ASTRA refused the restart from this page.'); }, () => fail(no)); }, 400);
+      setTimeout(() => fail('ASTRA has not restarted after 20 seconds. Close it and open it again yourself.'), 20000); return; }
     /* real money: the read-only MetaTrader link closes by itself first (both use the same connection) */
     if (id === 'allReal' && !swapped && this.st && (this.st.bridge === 'paper' || this.st.bridge === 'starting')){ this.ask = ''; return this.swapThen('allReal'); }
     this.ask = ''; this.busy = id; this.msg = ''; this.paint();
