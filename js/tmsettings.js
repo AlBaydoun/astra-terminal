@@ -188,7 +188,8 @@ const TmSettings = window.TmSettings = {
     el.innerHTML = '<div class="crLookGrid"><div class="crPrev ' + (co ? 'tm' : 'both') + '"><div class="a"><i></i><i></i><i></i></div><div class="b"><span></span><span></span></div><em>' + (co ? 'Only the new look' : 'New look · Classic one key away') + '</em></div><div>' +
       this.seg('Classic look', co ? 'Off: ASTRA always opens in this look; F12 and the Classic button no longer go back.' : 'On: F12 or the Classic button switches to the old look.', 'classic', [['1', 'On', !co], ['0', 'Off', co]]) +
       (auto == null ? '' : this.seg('Right panel', auto ? 'Hides by itself: it slides in when the mouse reaches the right edge.' : 'Stays open beside the chart.', 'side', [['fixed', 'Stays', !auto], ['auto', 'Hides by itself', auto]])) +
-      this.seg('Motion', calm ? 'Calm: the new look’s pages stop their moving parts (spinning, pulsing, drawing in).' : 'Full: spheres turn, curves draw themselves in, lights pulse.', 'calm', [['0', 'Full', !calm], ['1', 'Calm', calm]]) + '</div></div>'; },
+      this.seg('Motion', calm ? 'Calm: the new look’s pages stop their moving parts (spinning, pulsing, drawing in).' : 'Full: spheres turn, curves draw themselves in, lights pulse.', 'calm', [['0', 'Full', !calm], ['1', 'Calm', calm]]) +
+      (typeof StillRefresh === 'undefined' ? '' : this.seg('Refreshing pages', StillRefresh.on() ? 'Still: when a page refreshes its numbers by itself, nothing flashes or slides in again. What you open yourself still animates.' : 'Animated: every refresh replays the pieces sliding and drawing in.', 'still', [['1', 'Still', StillRefresh.on()], ['0', 'Animated', !StillRefresh.on()]])) + '</div></div>'; },
 
   /* ---------- connections and safety (read only) ---------- */
   paintConn(){ const el = this.host && this.host.querySelector('#crConnBody'); if (!el) return; const S = this.status(), sig = [S.bridge, S.server, S.feed, S.sync, S.link, S.live.label].join('|'); if (el.dataset.sig === sig) return; el.dataset.sig = sig;
@@ -330,6 +331,7 @@ const TmSettings = window.TmSettings = {
     else if (k === 'tz'){ if (typeof Clock !== 'undefined'){ Clock.set({ zone: v }); this.paintTime(); if (typeof toast === 'function') toast('Every page now shows ' + Clock.name(), 'ok'); } }
     else if (k === 'classic'){ if (typeof Face !== 'undefined') Face.setClassic(v === '1'); this.paintLook(); }
     else if (k === 'side'){ if (typeof SidePanels !== 'undefined') SidePanels.setAuto(v === 'auto'); this.paintLook(); }
+    else if (k === 'still'){ if (typeof StillRefresh !== 'undefined') StillRefresh.set(v === '1'); this.paintLook(); }
     else if (k === 'calm'){ try { localStorage.setItem('astra_calm', v); } catch(x){} document.documentElement.classList.toggle('tmCalm', v === '1'); this.paintLook(); }
     else if (k === 'feed'){ const f = document.getElementById('stFeed'); if (f) f.click(); }
     else if (k === 'desk'){ if (typeof Face !== 'undefined') Face.view('live', 'classic'); }

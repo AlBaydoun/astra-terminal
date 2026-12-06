@@ -152,7 +152,7 @@ const BnSwitch = {
       ['Account pill', on ? 'shown next to JustMarkets' : 'hidden'],
     ]; },
   paint(el){ const on = this.on(), jm = this.jmOn(), n = this.counts(), sc = this.scopeDefault(), asking = this._ask && Date.now() - this._ask < 6000;
-    const sig = JSON.stringify([on, jm, n, sc, asking]); if (el.dataset.sig === sig) return; el.dataset.sig = sig;
+    const ln = this.lineState(), sig = JSON.stringify([on, jm, n, sc, asking, ln]); if (el.dataset.sig === sig) return; el.dataset.sig = sig;
     const seg = (v, label, tag) => '<button type="button" class="mkSeg' + (sc === v ? ' on' : '') + (v === 'BN' && !on ? ' dead' : '') + '" data-mk="scope:' + v + '" aria-pressed="' + (sc === v) + '">' + tag + '<b>' + label + '</b></button>';
     el.innerHTML =
       '<div class="mkVenues">' +
@@ -164,11 +164,26 @@ const BnSwitch = {
       '<div class="mkScope"><div><b>Search looks in</b><span>The default for symbol search and Ctrl+K. Every pair keeps its badge.</span></div><div class="mkSegs">' +
         seg('all', 'Both', '') + seg('JM', 'JustMarkets', '<i class="vnTag jm">JM</i>') + seg('BN', 'Binance', '<i class="vnTag bn">BN</i>') + '</div></div>' +
       (sc === 'BN' && !on ? '<p class="mkAsk soft">Search is set to Binance only, but Binance is off, so search finds nothing until you switch it on or pick another market.</p>' : '') +
+      this.lineHtml(ln, on) +
       '<div class="mkPlaces"><div class="mkPlacesHead">What the Binance switch controls</div>' + this.places().map(p => '<div class="mkPlace' + (on ? ' on' : '') + '"><i></i><b>' + p[0] + '</b><span>' + p[1] + '</span></div>').join('') + '</div>' +
       '<p class="mkFoot">The same switch as Market settings in the Classic look. Trades, history and the Binance key stay saved while it is off.</p>'; },
+  lineState(){ if (typeof Strip === 'undefined' || !Strip.cfg) return null; const c = Strip.cfg(); let n = 0; try { n = Strip.on() && Strip.el ? Strip.el.querySelectorAll('.tsChip').length : 0; } catch(e){}
+    return { on: Strip.on(), scope: c.scope, bn: c.bn, jm: Strip.brokers ? Strip.brokers().length : 0, bnN: Strip.binance ? Strip.binance().length : 0 }; },
+  lineHtml(ln, bnOn){ if (!ln) return '';
+    const seg = (v, label, tag) => '<button type="button" class="mkSeg' + (ln.scope === v ? ' on' : '') + (v === 'BN' && !bnOn ? ' dead' : '') + '" data-mk="line:' + v + '" aria-pressed="' + (ln.scope === v) + '">' + tag + '<b>' + label + '</b></button>';
+    const num = v => '<button type="button" class="mkSeg' + (ln.bn === v ? ' on' : '') + (ln.scope === 'JM' || !bnOn ? ' dead' : '') + '" data-mk="lineN:' + v + '" aria-pressed="' + (ln.bn === v) + '"><b>' + v + '</b></button>';
+    return '<div class="mkLine' + (ln.on ? '' : ' off') + '">' +
+      '<div class="mkScope"><div><b>Market line</b><span>' + (ln.on ? 'The scrolling prices under the top bar: ' + ln.jm + ' JustMarkets' + (ln.bnN ? ' + ' + ln.bnN + ' Binance' : '') + ' pairs, each tagged JM or BN.' : 'Hidden. Switch it on to see the scrolling prices under the top bar again.') + '</span></div>' +
+        '<button type="button" class="mkSwitch' + (ln.on ? ' on' : '') + '" data-mk="line" role="switch" aria-checked="' + ln.on + '" title="' + (ln.on ? 'Hide the market line' : 'Show the market line') + '"><i></i><span>' + (ln.on ? 'ON' : 'OFF') + '</span></button></div>' +
+      '<div class="mkScope"><div><b>Shows</b><span>Which market the line scrolls through.</span></div><div class="mkSegs">' + seg('both', 'Both', '') + seg('JM', 'JustMarkets', '<i class="vnTag jm">JM</i>') + seg('BN', 'Binance', '<i class="vnTag bn">BN</i>') + '</div></div>' +
+      '<div class="mkScope"><div><b>Binance pairs</b><span>' + (bnOn ? 'The biggest by 24-hour volume.' : 'Binance is switched off, so the line shows JustMarkets only.') + '</span></div><div class="mkSegs">' + [20, 40, 80, 150].map(num).join('') + '</div></div>' +
+    '</div>'; },
   click(e){ const b = e.target.closest && e.target.closest('[data-mk]'); if (!b) return; e.preventDefault(); const v = b.dataset.mk;
     if (v === 'bn'){ if (!this.on()) return this.set(true); if (this._ask && Date.now() - this._ask < 6000) return this.set(false); this._ask = Date.now(); this.repaint(); clearTimeout(this._askT); this._askT = setTimeout(() => this.repaint(), 6100); return; }
     if (v.startsWith('scope:')) return this.setScopeDefault(v.slice(6));
+    if (v === 'line' && typeof Strip !== 'undefined'){ Strip.setOn(!Strip.on()); return this.repaint(); }
+    if (v.startsWith('line:') && typeof Strip !== 'undefined'){ Strip.setCfg({ scope: v.slice(5) }); return this.repaint(); }
+    if (v.startsWith('lineN:') && typeof Strip !== 'undefined'){ Strip.setCfg({ bn: +v.slice(6) }); return this.repaint(); }
     if (v === 'goto'){ const s = document.getElementById('crMk'); if (s && typeof TmSettings !== 'undefined'){ if (TmSettings.folded().has('crMk')) TmSettings.secAct('fold', 'crMk'); TmSettings.scrollTo(TmSettings.host, s); TmSettings.mark && TmSettings.mark('crMk'); } } },
 
   init(){ if (this._on) return; this._on = true; this.guardFetch(); this.kbInit(); document.addEventListener('click', e => this.click(e));

@@ -2967,6 +2967,18 @@ html.sideAllOff #sideAllOffNote b { color: #E6EDF9; } html.sideAllOff #sideAllOf
 html.sideAllOff #sidebar .sidePanel { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .scSw, .scSw i, .scTab { transition: none; } }
 
+/* market line: JM / BN tag on every chip, and the off switch (both looks) */
+html.cpNoTicker #tickerStrip { display: none !important; }
+.tsChip u.tsVen { flex: 0 0 auto; text-decoration: none; font: 800 8.5px/1 var(--font-mono, ui-monospace, monospace); letter-spacing: .06em; padding: 3px 4px 2px; border-radius: 3px; }
+.tsChip u.tsVen.bn { color: #1b1404; background: linear-gradient(180deg, #f6d36a, #e0a81e); }
+.tsChip u.tsVen.jm { color: #dfe9ff; background: linear-gradient(180deg, #3a5bb8, #26408a); }
+.tsChip u.tsVen:empty { display: none; }
+.mkLine { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--border-soft, rgba(255,255,255,.08)); border-radius: 10px; display: grid; gap: 10px; }
+.mkLine .mkScope { margin-top: 0; }
+.mkLine .mkScope > div:first-child { flex: 1 1 260px; min-width: 0; }
+.mkLine .mkScope:first-child { flex-wrap: nowrap; }
+.mkLine.off .mkScope { opacity: .45; }
+
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @media (max-height: 940px) { #tmDock button { min-height: 44px; gap: 2px; padding: 4px 2px; } #tmDock button svg { width: 19px; height: 19px; } #tmDock .tmLogo { width: 40px; height: 40px; margin-bottom: 4px; } }
