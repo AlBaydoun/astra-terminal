@@ -12,6 +12,7 @@ const os = require('os');
 const crypto = require('crypto');
 const getNews = require('./news.cjs').createService();
 const getResearch = require('./research.cjs').createService();
+const launcher = require('./launch.cjs');               // Settings → Start & links (this Windows PC only)
 
 const ROOT = path.join(__dirname, '..');
 const PORT = process.env.PORT || 8642;
@@ -304,6 +305,7 @@ http.createServer(async (req, res) => {
     }
     if (url.pathname.startsWith('/api/market/')) return await handleMarket(req, res, url);
     if (url.pathname.startsWith('/api/sync/')) return await handleSync(req, res, url);
+    if (url.pathname === '/api/launch' || url.pathname === '/api/launch/status') return await launcher.handle(req, res, url, sendJSON);
     return serveStatic(req, res, url);
   } catch(e){
     sendJSON(res, { error: String((e && e.message) || e) }, 502, 0);

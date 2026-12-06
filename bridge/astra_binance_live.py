@@ -3,8 +3,13 @@ ASTRA Binance LIVE trading link - places REAL orders on your Binance Spot accoun
 
 This is the real-money twin of the testnet link. It is kept under your control the way MetaTrader
 trading is:
-  - you start it yourself (START-BINANCE-LIVE.bat); the trading key is typed in THIS window, kept in
-    memory only, never written to disk, never sent to ASTRA, gone when you close the window
+  - you start it yourself (START-BINANCE-LIVE.bat, or ASTRA's Settings - Start & links); the trading
+    key is typed in THIS window the first time. Once Binance accepts it (and only if it cannot
+    withdraw or transfer) it is remembered in astra-data/binance-live-key.dat, ENCRYPTED with
+    Windows' own per-user protection (DPAPI): only your Windows account on this PC can read it
+    back, the ASTRA folder and cloud sync never hold it, and it is never sent to ASTRA.
+    "--new-key" asks for another key, "--forget-key" deletes the remembered one. A remembered key
+    Binance refuses, or one that has gained withdraw/transfer rights, is not used
   - the key must be able to trade Spot and must NOT be able to withdraw or transfer: a key that
     can move money out of the account is refused and nothing links (lock it to your IP on Binance too)
   - it prints a six-digit session code; ASTRA must send that code with every order, and five wrong
@@ -21,11 +26,12 @@ trading is:
     exit ("/close-position") cancels only its own OCO and sells only what it bought
   - every order and its answer goes to astra-data/binance-live-orders.jsonl, and the positions it
     opened (with their results, for the daily loss limit) to astra-data/binance-live-book.json.
-    No key is ever written.
+    No key is written to either of them.
 
 Run: START-BINANCE-LIVE.bat (or python astra_binance_live.py). Port 8647.
 Needs only Python 3 - nothing to install.
 """
+import base64
 import getpass
 import hashlib
 import hmac
@@ -49,6 +55,7 @@ PORT = 8647
 DATA_DIR = os.path.join(os.path.expanduser("~"), "astra-data")
 LOG_FILE = os.path.join(DATA_DIR, "binance-live-orders.jsonl")
 BOOK_FILE = os.path.join(DATA_DIR, "binance-live-book.json")
+KEY_FILE = os.path.join(DATA_DIR, "binance-live-key.dat")          # the trading key, locked to this Windows user (DPAPI)
 ALLOWED_ORIGIN = re.compile(r"^http://(localhost|127\.0\.0\.1)(:\d{1,5})?$")
 SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,16}USDT$")
 MAX_USDT = 1000.0
@@ -57,7 +64,7 @@ MAX_WRONG_CODES = 5
 
 BASE = LIVE_BASE
 STARTED_AT = int(time.time() * 1000)
-_key = None              # {"key": ..., "secret": ...}: memory only
+_key = None              # {"key": ..., "secret": ...}; remembered in KEY_FILE, encrypted for this Windows user
 _code = ""               # the session code shown in this window
 _wrong = 0
 _locked = False
@@ -189,6 +196,61 @@ def fmt(v, step):
 
 def price_now(symbol):
     return float(_call("GET", "/api/v3/ticker/price", {"symbol": symbol})["price"])
+
+
+# ---------------------------------------------------------------- the key, remembered for this Windows user only
+_ENTROPY = b"ASTRA binance live key v1"
+
+
+def _dpapi(data, protect):
+    """Windows' CryptProtectData / CryptUnprotectData: what it locks, only this Windows user on this
+    PC can open. Raises OSError off Windows or when the data was locked by someone else."""
+    if os.name != "nt":
+        raise OSError("not Windows")
+    import ctypes
+    from ctypes import wintypes
+
+    class BLOB(ctypes.Structure):
+        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+    def blob(b):
+        buf = ctypes.create_string_buffer(b, len(b))
+        return BLOB(len(b), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char))), buf
+
+    src, keep1 = blob(data)
+    ent, keep2 = blob(_ENTROPY)
+    out = BLOB()
+    fn = ctypes.windll.crypt32.CryptProtectData if protect else ctypes.windll.crypt32.CryptUnprotectData
+    if not fn(ctypes.byref(src), None, ctypes.byref(ent), None, None, 0x1, ctypes.byref(out)):   # 0x1: never show a prompt
+        raise OSError("Windows could not %s the key" % ("lock" if protect else "open"))
+    try:
+        return ctypes.string_at(out.pbData, out.cbData)
+    finally:
+        ctypes.windll.kernel32.LocalFree(out.pbData)
+
+
+def _load_saved_key():
+    try:
+        with open(KEY_FILE, "r", encoding="utf-8") as fh:
+            j = json.load(fh)
+        raw = _dpapi(base64.b64decode(j["blob"]), False)
+        k = json.loads(raw.decode("utf-8"))
+        return {"key": k["key"], "secret": k["secret"]} if k.get("key") and k.get("secret") else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _save_key(key):
+    try:
+        blob = _dpapi(json.dumps({"key": key["key"], "secret": key["secret"]}).encode("utf-8"), True)
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(KEY_FILE, "w", encoding="utf-8") as fh:
+            json.dump({"what": "Binance LIVE trading key, encrypted for this Windows user (DPAPI)",
+                       "savedAt": int(time.time() * 1000), "blob": base64.b64encode(blob).decode("ascii")}, fh)
+        return True
+    except OSError as e:
+        print("  Could not remember the key (%s); it works for this window only." % e)
+        return False
 
 
 # ---------------------------------------------------------------- the key and its permissions
@@ -787,7 +849,7 @@ def _arg(name):
 
 
 def main():
-    global BASE, PORT, DATA_DIR, LOG_FILE, BOOK_FILE, MAX_USDT, _key, _code
+    global BASE, PORT, DATA_DIR, LOG_FILE, BOOK_FILE, KEY_FILE, MAX_USDT, _key, _code
     if _arg("--base"):                                   # tests only: a stand-in on this PC, never another exchange
         b = _arg("--base").rstrip("/")
         if not LOCAL_BASE.match(b):
@@ -798,6 +860,14 @@ def main():
         DATA_DIR = _arg("--data")
         LOG_FILE = os.path.join(DATA_DIR, "binance-live-orders.jsonl")
         BOOK_FILE = os.path.join(DATA_DIR, "binance-live-book.json")
+        KEY_FILE = os.path.join(DATA_DIR, "binance-live-key.dat")
+    if "--forget-key" in sys.argv:
+        try:
+            os.remove(KEY_FILE)
+            print("\n  The remembered Binance trading key was deleted from this PC.")
+        except OSError:
+            print("\n  No Binance trading key was remembered on this PC.")
+        return
     if _arg("--port"):
         PORT = int(_arg("--port"))
     if _arg("--max-usdt"):
@@ -820,13 +890,30 @@ def main():
     if env_k and env_s and BASE != LIVE_BASE:            # tests against the stand-in only
         _key = {"key": env_k.strip(), "secret": env_s.strip()}
     else:
-        try:
-            k = input("  Binance API key: ").strip()
-            s = getpass.getpass("  Binance secret (hidden as you type): ").strip()
-        except (EOFError, KeyboardInterrupt):
-            k = s = ""
-        if k and s:
-            _key = {"key": k, "secret": s}
+        # the remembered key (a stand-in test only uses one from its own --data folder)
+        can_keep = BASE == LIVE_BASE or bool(_arg("--data"))
+        saved = _load_saved_key() if can_keep and "--new-key" not in sys.argv else None
+        if saved:
+            _key = saved
+            st = check_key()                             # the same checks as a typed key, every start
+            if st.get("linked"):
+                print("  Using the Binance trading key remembered on this PC (encrypted for your Windows user).")
+                print("  For another key: START-BINANCE-LIVE.bat --new-key   To delete it: START-BINANCE-LIVE.bat --forget-key")
+            else:
+                print("  The remembered Binance key was NOT used: %s" % st.get("message", ""))
+                print("  Type a key (Spot trading ON, withdrawals OFF).")
+                print("")
+                _key = None
+        if not _key:
+            try:
+                k = input("  Binance API key: ").strip()
+                s = getpass.getpass("  Binance secret (hidden as you type, pasting works too): ").strip()
+            except (EOFError, KeyboardInterrupt):
+                k = s = ""
+            if k and s:
+                _key = {"key": k, "secret": s}
+                if check_key().get("linked") and can_keep and _save_key(_key):
+                    print("  Key accepted and remembered on this PC, encrypted for your Windows user: next time nothing needs typing.")
     st = check_key()
     _code = "%06d" % secrets.randbelow(1000000)
     print("")
@@ -838,7 +925,7 @@ def main():
     print("")
     print("  SESSION CODE:  %s   (type it into ASTRA's Binance live ticket; it changes every start)" % _code)
     print("  Backstop: %.2f USDT per order. Spot buys only, always with a stop and a target." % MAX_USDT)
-    print("  Close this window to stop all Binance trading from ASTRA. The key is forgotten when it closes.")
+    print("  Close this window to stop all Binance trading from ASTRA. The session code changes every start.")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

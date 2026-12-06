@@ -2774,6 +2774,30 @@ html[data-face="tm"] .lmForce > p { flex: 1; min-width: 260px; }
 html[data-face="tm"] .lmForce.on > p { margin: 0; padding: 10px 12px; border-radius: 9px; font-size: 12px; line-height: 1.5; color: #ffd0d8; background: rgba(224,49,79,.1); border: 1px solid rgba(255,80,110,.5); }
 html[data-face="tm"] .lmForce .lmArm { background: #c2304a !important; color: #fff !important; border-color: #c2304a !important; }
 
+/* Settings → Start & links (js/tmlaunch.js) */
+.lrTop { display: flex; flex-wrap: wrap; gap: 14px; align-items: stretch; margin-bottom: 14px; }
+.lrAll { flex: 1 1 420px; display: grid; gap: 4px; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(126,156,224,.16); background: linear-gradient(135deg, rgba(79,216,247,.07), rgba(14,22,38,.6) 55%, rgba(255,107,122,.06)); }
+.lrAll b { color: #F2F6FF; font: 700 14px 'Space Grotesk', sans-serif; } .lrAll small { color: #7C8BA8; font-size: 12px; }
+.lrAllBtns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; } .lrAllBtns .crBtn { height: 38px; padding: 0 18px; font-size: 13px; }
+.lrCount { flex: 0 0 118px; display: grid; place-content: center; text-align: center; border-radius: 14px; border: 1px solid rgba(126,156,224,.16); background: rgba(14,22,38,.6); }
+.lrCount b { font: 700 30px 'Space Grotesk', sans-serif; color: #A9B6CF; } .lrCount.full.pp { border-color: rgba(61,220,151,.35); background: rgba(61,220,151,.07); } .lrCount.full.pp b { color: #3DDC97; } .lrCount.full.rm { border-color: rgba(255,107,122,.4); background: rgba(255,107,122,.08); } .lrCount.full.rm b { color: #FF8A96; } .lrCount b small { font-size: 15px; color: #5D6C8A; } .lrCount span { font-size: 11px; color: #7C8BA8; text-transform: uppercase; letter-spacing: .08em; }
+.lrList { display: grid; border-radius: 14px; border: 1px solid rgba(126,156,224,.12); background: rgba(10,16,28,.5); overflow: hidden; }
+.lrRow { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-top: 1px solid rgba(126,156,224,.08); transition: background .25s; } .lrRow:first-child { border-top: 0; }
+.lrRow:hover { background: rgba(126,156,224,.04); }
+.lrDot { flex: 0 0 10px; height: 10px; border-radius: 50%; background: #5D6C8A; box-shadow: 0 0 0 3px rgba(93,108,138,.15); transition: background .3s, box-shadow .3s; }
+.lrRow.up .lrDot { background: #3DDC97; box-shadow: 0 0 0 3px rgba(61,220,151,.18), 0 0 10px rgba(61,220,151,.55); }
+.lrRow.wait .lrDot { background: #FFB648; box-shadow: 0 0 0 3px rgba(255,182,72,.18); animation: lrPulse 1.2s ease-in-out infinite; }
+@keyframes lrPulse { 50% { opacity: .35; } } @media (prefers-reduced-motion: reduce) { .lrRow.wait .lrDot { animation: none; } }
+.lrStep { flex: 0 0 22px; height: 22px; display: grid; place-items: center; border-radius: 7px; background: rgba(126,156,224,.1); color: #8696B4; font: 700 11px 'JetBrains Mono', monospace; }
+.lrRow.real .lrStep { background: rgba(255,107,122,.12); color: #FF9BA5; }
+.lrName { flex: 1; display: grid; gap: 2px; min-width: 0; } .lrName b { color: #E6EEFF; font: 600 13px Inter, sans-serif; } .lrName small { color: #7C8BA8; font-size: 11.5px; } .lrName em { font-style: normal; color: #A9B6CF; }
+.lrRow.real .lrName b { color: #FFD0D5; }
+.lrOn { padding: 4px 10px; border-radius: 8px; background: rgba(61,220,151,.1); color: #7FF0BE; font: 600 11px Inter, sans-serif; }
+.crBtn.lrAsk { border-color: #FF6B7A; background: rgba(255,107,122,.22); color: #FFE3E6; animation: lrPulse 1s ease-in-out infinite; }
+.lrSwap { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,182,72,.35); background: rgba(255,182,72,.07); color: #FFD9A0; font-size: 12.5px; } .lrSwap span { flex: 1 1 300px; }
+.lrMsg { margin-top: 12px; padding: 10px 14px; border-radius: 12px; font-size: 12.5px; } .lrMsg.ok { background: rgba(61,220,151,.08); color: #9FF3CC; border: 1px solid rgba(61,220,151,.25); } .lrMsg.am { background: rgba(255,182,72,.08); color: #FFD9A0; border: 1px solid rgba(255,182,72,.3); }
+.lrNote { margin-top: 12px; color: #7C8BA8; font-size: 12px; line-height: 1.55; } .lrNote b { color: #C9D6EE; } .lrNote.am { color: #FFD9A0; }
+
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @media (max-height: 940px) { #tmDock button { min-height: 44px; gap: 2px; padding: 4px 2px; } #tmDock button svg { width: 19px; height: 19px; } #tmDock .tmLogo { width: 40px; height: 40px; margin-bottom: 4px; } }

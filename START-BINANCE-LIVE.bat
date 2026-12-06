@@ -8,8 +8,8 @@ echo.
 echo   ASTRA BINANCE LIVE TRADING - REAL MONEY
 echo   =======================================
 echo   Places REAL spot orders on your Binance account, each with a stop and a target.
-echo   You type a trading key below (Spot trading ON, withdrawals OFF); it is kept only while
-echo   this window is open. Closing this window stops all Binance trading from ASTRA.
+echo   The first time you type a trading key below (Spot trading ON, withdrawals OFF); after that
+echo   it is remembered, encrypted for your Windows user. Closing this window stops all Binance trading.
 echo.
 
 set "PY="
