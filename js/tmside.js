@@ -94,17 +94,26 @@ const Side = {
       if (k === 'shut'){ const s = !box.classList.contains('shut'); box.classList.toggle('shut', s); try { localStorage.setItem('astra_side_news', s ? '0' : '1'); } catch(er){} }
       else if (k === 'full'){ if (typeof Face !== 'undefined') Face.go('news'); } });
     box.addEventListener('mouseenter', () => { this.hold = true; }); box.addEventListener('mouseleave', () => { this.hold = false; });
-    this.ni = 0; this.tick(); setInterval(() => this.tick(), 7000);
+    this.ni = 0; this._rotAt = Date.now(); this.tick(true); setInterval(() => this.tick(), 5000);
     try { BUS.on('symbol', () => { this.ni = 0; setTimeout(() => this.tick(true), 600); }); } catch(e){}
   },
   tick(force){
     const body = this.$('tsNBody'); if (!body || (this.hold && !force)) return; const list = this.news(), rel = list.filter(n => n.rel).length, base = String(STORE.symbol).replace(/\.(s|m|std)$/i, '');
     this.$('tsNTitle').textContent = rel ? 'News on ' + base : 'Market news'; this.$('tsNCount').textContent = list.length ? (rel ? rel + ' about this chart · ' : '') + list.length + ' in all' : '';
     if (!list.length){ body.innerHTML = '<div class="tsNEmpty">' + (typeof MarketNews !== 'undefined' && MarketNews.error ? 'News sources unavailable right now.' : 'Reading the news…') + '</div>'; return; }
-    const show = 3, start = this.ni % list.length; this.ni = (this.ni + 1) % list.length; const pick = []; for (let k = 0; k < Math.min(show, list.length); k++) pick.push(list[(start + k) % list.length]);
+    /* calm: the cards move on only every few seconds you choose (Settings -> Right panel), or never; a card that stays is not redrawn */
+    const every = typeof SideCfg !== 'undefined' ? SideCfg.newsEvery() : 30;
+    if (!force && every && Date.now() - (this._rotAt || 0) >= every * 1000){ this.ni = (this.ni + 1) % list.length; this._rotAt = Date.now(); }
+    if (!every) this.ni = 0;
+    const show = 3, start = this.ni % list.length; const pick = []; for (let k = 0; k < Math.min(show, list.length); k++) pick.push(list[(start + k) % list.length]);
+    const sig = base + '|' + pick.map(n => n.title + n.rel).join('|'); if (!force && body.dataset.sig === sig && Date.now() - (this._ageAt || 0) < 60000) return;
+    const first = !body.dataset.sig; body.dataset.sig = sig; this._ageAt = Date.now();
     const card = (n, enter) => { const url = MarketNews.safeUrl(n.url), mins = n.publishedAt ? Math.max(0, Math.round((Date.now() - n.publishedAt) / 60000)) : null, age = mins == null ? '' : mins < 60 ? mins + 'm' : mins < 1440 ? Math.round(mins / 60) + 'h' : Math.round(mins / 1440) + 'd';
-      return '<a class="tsNCard lvl' + n.impact + (n.rel ? ' rel' : '') + (enter ? ' enter' : '') + '"' + (url ? ' href="' + this.esc(url) + '" target="_blank" rel="noopener noreferrer"' : '') + ' title="' + this.esc(n.why) + '"><span class="tsNTop">' + (n.rel === 2 ? '<em>' + this.esc(base) + '</em>' : n.rel ? '<em class="soft">' + this.esc(n.tags[0] || '') + '</em>' : '') + '<i>' + this.esc(n.topic) + '</i><time>' + age + '</time></span><b>' + this.esc(n.title) + '</b><small>' + this.esc(n.source || '') + '</small></a>'; };
-    body.innerHTML = pick.map((n, k) => card(n, k === pick.length - 1 && !force)).join('');
+      return '<a class="tsNCard lvl' + n.impact + (n.rel ? ' rel' : '') + (enter ? ' enter' : '') + '"' + (url ? ' href="' + this.esc(url) + '" target="_blank" rel="noopener noreferrer"' : '') + ' data-k="' + this.esc(n.title) + '" title="' + this.esc(n.why) + '"><span class="tsNTop">' + (n.rel === 2 ? '<em>' + this.esc(base) + '</em>' : n.rel ? '<em class="soft">' + this.esc(n.tags[0] || '') + '</em>' : '') + '<i>' + this.esc(n.topic) + '</i><time>' + age + '</time></span>' + (typeof NewsTags !== 'undefined' ? NewsTags.html(n) : '') + '<b>' + this.esc(n.title) + '</b><small>' + this.esc(n.source || '') + '</small></a>'; };
+    const had = new Set([...body.querySelectorAll('.tsNCard[data-k]')].map(x => x.dataset.k)), tmp = document.createElement('div');
+    tmp.innerHTML = pick.map(n => card(n, !first && !had.has(n.title))).join('');
+    [...tmp.children].forEach(c => { if (had.has(c.dataset.k)) c.classList.add('still'); });
+    body.replaceChildren(...tmp.children);
   },
 };
 document.addEventListener('DOMContentLoaded', () => setTimeout(() => { try { Side.init(); Side.initNews(); } catch(e){ console.warn('side', e); } }, 1500));

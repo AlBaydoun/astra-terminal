@@ -2922,6 +2922,51 @@ html[data-face="tm"] .srow.kbOn { background: linear-gradient(90deg, rgba(79,216
 .symScope .ssNote { flex-basis: 100%; font: 400 11px Inter, sans-serif; color: #6F7E9C; }
 @media (prefers-reduced-motion: reduce) { .mkSwitch, .mkSwitch i, .mkVenue, .mkSeg, .mkPlace i, .ssChip { transition: none; } }
 
+/* the watchlist: which market each row opens, in letters you can read at a glance */
+.wVen { display: inline-block; margin: 0 5px 0 0; padding: 2px 5px 1px; border-radius: 4px; font: 800 8.5px/1.2 Inter, sans-serif; letter-spacing: .07em; vertical-align: 1px; white-space: nowrap; font-style: normal; }
+.wVen.bn { color: #1b1404; background: linear-gradient(180deg, #F6D36A, #E0A81E); box-shadow: inset 0 -1px 0 rgba(0,0,0,.25); }
+.wVen.jm { color: #E4EDFF; background: linear-gradient(180deg, #3A5BB8, #26408A); box-shadow: inset 0 -1px 0 rgba(0,0,0,.3); }
+.wVen.up { box-shadow: inset 0 -1px 0 rgba(0,0,0,.25), 0 0 8px rgba(240,185,11,.55); }
+.wVen.dn { box-shadow: inset 0 -1px 0 rgba(0,0,0,.3), 0 0 8px rgba(90,130,230,.6); }
+.wrow .wname span:has(.wVen) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-face="tm"] .wrow .wname .vnTag { display: none; }
+/* news badges: market, asset, which way */
+.ntRow { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 2px; }
+.ntRow i { font: 700 9px/1 Inter, sans-serif; font-style: normal; letter-spacing: .04em; padding: 3px 6px 2px; border-radius: 5px; white-space: nowrap; }
+.ntMk { color: #CFE0FF; background: rgba(90,130,230,.2); border: 1px solid rgba(90,130,230,.35); }
+.ntMk.crypto { color: #FBE3A0; background: rgba(240,185,11,.14); border-color: rgba(240,185,11,.4); }
+.ntMk.forex { color: #BDEBFF; background: rgba(79,216,247,.12); border-color: rgba(79,216,247,.35); }
+.ntMk.metals { color: #FFE7B0; background: rgba(255,200,90,.12); border-color: rgba(255,200,90,.35); }
+.ntMk.energy { color: #FFD0B0; background: rgba(255,140,80,.12); border-color: rgba(255,140,80,.35); }
+.ntMk.stocks, .ntMk.indices { color: #DCCFFF; background: rgba(160,120,255,.13); border-color: rgba(160,120,255,.35); }
+.ntAs { color: #EAF1FF; background: #1A2846; border: 1px solid #2C3F66; font-family: var(--mono, ui-monospace, monospace) !important; }
+.ntSide { cursor: help; }
+.ntSide.buy { color: #062A1A; background: linear-gradient(180deg, #7FF0BE, #3DDC97); }
+.ntSide.sell { color: #2A0609; background: linear-gradient(180deg, #FF9AA4, #FF6B7A); }
+.ntSide.none { color: #7D8CA8; background: transparent; border: 1px dashed #34445F; }
+.mnCard .ntRow { margin: 6px 0 2px; } .mnCard .ntRow i { font-size: 10px; padding: 4px 7px 3px; }
+/* the news panels stay calm: a card that stays is not animated again */
+.tsNCard.still { animation: none !important; }
+.tsNfBody.calm .tsNfItem { animation: none !important; }
+/* Settings -> Right panel */
+.scHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 10px; }
+.scHead + .scTabs { margin-bottom: 6px; }
+.scHead b { display: block; font: 700 13.5px Inter, sans-serif; color: #E6EDF9; } .scHead span { display: block; margin-top: 2px; font: 400 12px Inter, sans-serif; color: #8696B4; }
+.scAll { display: flex; gap: 6px; }
+.scTabs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.scTab { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(126,156,224,.12); background: rgba(14,22,38,.6); transition: border-color .25s, background .25s, opacity .25s; opacity: .7; }
+.scTab.on { opacity: 1; border-color: rgba(61,220,151,.35); background: linear-gradient(180deg, rgba(61,220,151,.08), rgba(14,22,38,.6)); }
+.scTab b { font: 600 12.5px Inter, sans-serif; color: #D5DEEE; min-width: 0; } .scTab b small { display: block; margin-top: 2px; font: 400 11px/1.35 Inter, sans-serif; color: #7D8CA8; }
+.scSw { flex: 0 0 auto; position: relative; width: 38px; height: 22px; border-radius: 12px; border: 1px solid rgba(126,156,224,.3); background: #0B1220; cursor: pointer; transition: background .2s, border-color .2s; }
+.scSw i { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #4A5874; transition: transform .2s, background .2s; }
+.scSw.on { background: linear-gradient(180deg, #3DDC97, #22A872); border-color: rgba(140,255,200,.6); } .scSw.on i { transform: translateX(16px); background: #F4FFF9; }
+.scSw:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 2px; }
+#sideAllOffNote { display: none; }
+html.sideAllOff #sideAllOffNote { display: grid; gap: 8px; justify-items: start; margin: 18px 14px; padding: 14px; border-radius: 12px; border: 1px dashed rgba(126,156,224,.3); color: #A9B6CF; font: 400 12px/1.5 Inter, sans-serif; }
+html.sideAllOff #sideAllOffNote b { color: #E6EDF9; } html.sideAllOff #sideAllOffNote button { padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(61,220,151,.5); background: rgba(61,220,151,.12); color: #BFF5DC; cursor: pointer; }
+html.sideAllOff #sidebar .sidePanel { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .scSw, .scSw i, .scTab { transition: none; } }
+
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @media (max-height: 940px) { #tmDock button { min-height: 44px; gap: 2px; padding: 4px 2px; } #tmDock button svg { width: 19px; height: 19px; } #tmDock .tmLogo { width: 40px; height: 40px; margin-bottom: 4px; } }
