@@ -7,7 +7,7 @@
 
    The rendering engine is the same Chromium the browser uses, so charts, feeds
    and bots run exactly as fast here as they do in the browser. */
-const { app, BrowserWindow, Menu, screen, shell, dialog } = require('electron');
+const { app, BrowserWindow, Menu, screen, shell, dialog, ipcMain } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -63,6 +63,22 @@ function startServer(){
     });
   });
 }
+
+/* ---------- restart (Settings → Start & links, or the ASTRA menu) ----------
+   Closes ASTRA and its data service, then opens it again, as closing and reopening it by hand does.
+   The data service is closed first and its port awaited, so the new copy starts a fresh one. */
+let restarting = false;
+function serverGone(){ return new Promise(res => http.get(URL_BASE + 'api/health', r => { r.resume(); res(false); }).on('error', () => res(true))); }
+async function restart(){
+  if (restarting) return; restarting = true;
+  if (server){ try { server.kill(); } catch(e){} server = null;
+    for (let i = 0; i < 40 && !(await serverGone()); i++) await new Promise(r => setTimeout(r, 125)); }
+  app.relaunch();
+  app.quit();
+  setTimeout(() => app.exit(0), 8000);   /* a window that will not close does not stop the restart */
+}
+/* only ASTRA's own pages may ask */
+ipcMain.on('astra-restart', e => { const u = (e.senderFrame && e.senderFrame.url) || ''; if (u.startsWith(URL_BASE)) restart(); });
 
 /* ---------- links that lead outside ASTRA ----------
    Only web addresses (http / https) are handed to the real browser; anything else (file:, other
@@ -191,6 +207,7 @@ function buildMenu(){
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'ASTRA', submenu: [
       { label: 'Reload', accelerator: 'F5', click: () => { const w = BrowserWindow.getFocusedWindow(); if (w) w.reload(); } },
+      { label: 'Restart ASTRA', click: restart },
       { type: 'separator' },
       { label: 'Quit', accelerator: 'CmdOrCtrl+Q', role: 'quit' },
     ] },

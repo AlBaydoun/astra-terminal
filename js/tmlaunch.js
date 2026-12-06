@@ -8,7 +8,7 @@ const Launch = {
   ROWS: [
     ['mt5', '1', 'MetaTrader 5', 'the JustMarkets terminal', s => s.mt5],
     ['bridge', '2', 'MetaTrader link · paper', 'read-only: prices and the account, cannot trade', s => s.bridge === 'paper' || s.bridge === 'live'],
-    ['bridgeLive', '2', 'MetaTrader link · REAL money', 'you type LIVE in its red window', s => s.bridge === 'live', 1],
+    ['bridgeLive', '2', 'MetaTrader link · REAL money', 'closes the paper link by itself · you type LIVE in its red window', s => s.bridge === 'live', 1],
     ['bnRead', '3', 'Binance account link', 'read-only: balances, orders, fills', s => s.bnRead],
     ['bnTest', '4', 'Binance testnet link', 'play money · remembers its key', s => s.bnTest],
     ['bnLive', '5', 'Binance link · REAL money', 'remembers its key, encrypted for your Windows user', s => s.bnLive, 1],
@@ -26,20 +26,35 @@ const Launch = {
   hurry(){ this.fast = Date.now() + 30000; clearInterval(this._t);
     this._t = setInterval(() => { if (Date.now() > this.fast || !document.getElementById('crRunBody')){ clearInterval(this._t); return; } this.refresh(); }, 1500); },
 
-  async open(id, sure){
+  async open(id, sure, swapped){
     if (this.busy) return;
-    if (!sure && (id === 'allReal' || id === 'bnLive' || id === 'bridgeLive') && (this.ask !== id || Date.now() - this.askAt > 6000)){
+    if (!sure && (id === 'allReal' || id === 'bnLive' || id === 'bridgeLive' || id === 'restart') && (this.ask !== id || Date.now() - this.askAt > 6000)){
       this.ask = id; this.askAt = Date.now(); this.paint(); setTimeout(() => { if (this.ask === id){ this.ask = ''; this.paint(); } }, 6000); return; }
+    if (id === 'restart'){ if (!this.canRestart()) return; this.ask = ''; this.busy = id; this.msg = 'ASTRA is restarting. It is back in a few seconds.'; this.msgOk = true; this.paint();
+      setTimeout(() => window.astraDesktop.restart(), 400); return; }
+    /* real money: the read-only MetaTrader link closes by itself first (both use the same connection) */
+    if (id === 'allReal' && !swapped && this.st && (this.st.bridge === 'paper' || this.st.bridge === 'starting')){ this.ask = ''; return this.swapThen('allReal'); }
     this.ask = ''; this.busy = id; this.msg = ''; this.paint();
     let j = null;
     try { const r = await fetch(this.base() + '/api/launch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) });
       j = r.status === 404 ? { ok: false, why: 'Restart ASTRA once: its server does not have this part yet.' } : await r.json(); }
     catch(e){ j = { ok: false, why: 'ASTRA’s server did not answer.' }; }
     this.busy = '';
+    if (j && j.needSwap && !swapped){ this.paint(); return this.swapThen(id); }
     if (j && j.needSwap){ this.swap = true; this.msg = ''; }
     else { this.swap = id === 'swap' && !(j && j.ok); this.msgOk = !!(j && j.ok); this.msg = j ? (j.ok ? this.say(id, j) : j.why || 'It did not open.') : 'It did not open.'; }
-    if (id === 'swap' && j && j.ok) return this.open('bridgeLive', true);   /* the user already pressed for the real-money link */
+    if (swapped && id !== 'swap' && j && j.ok) this.msg = 'Closed the read-only MetaTrader link. ' + this.msg;
+    if (id === 'swap' && j && j.ok) return this.open('bridgeLive', true, true);   /* the user already pressed for the real-money link */
     this.paint(); this.hurry(); this.refresh();
+  },
+  async swapThen(next){
+    this.busy = next; this.swap = false; this.msg = 'Closing the read-only MetaTrader link first, so the real-money one can start…'; this.msgOk = true; this.paint();
+    let j = null;
+    try { const r = await fetch(this.base() + '/api/launch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'swap' }) }); j = await r.json(); }
+    catch(e){ j = { ok: false, why: 'ASTRA’s server did not answer.' }; }
+    this.busy = '';
+    if (!j || !j.ok){ this.swap = true; this.msg = (j && j.why) || 'The read-only MetaTrader link did not close.'; this.msgOk = false; this.paint(); return; }
+    return this.open(next, true, true);
   },
   say(id, j){ const d = String(j.did || ''); const first = d.charAt(0).toUpperCase() + d.slice(1);
     if (j.already) return first + '.';
@@ -48,20 +63,22 @@ const Launch = {
     if (id === 'bnLive') return first + '. The first time, type your Binance trading key in its window; after that it remembers it.';
     return first + '.'; },
 
+  canRestart(){ return !!(window.astraDesktop && typeof window.astraDesktop.restart === 'function'); },
   sig(){ const s = this.st || {}; return JSON.stringify([s.mt5, s.mt5Installed, s.bridge, s.bnRead, s.bnTest, s.bnLive, s.usable, s.missing, s.down, this.busy, this.msg, this.ask, this.swap]); },
   paint(el){ el = el || document.getElementById('crRunBody'); if (!el) return;
     if (Date.now() - this.at > 4000 && !this._ref){ this._ref = 1; this.refresh().finally(() => { this._ref = 0; }); }
     const sig = this.sig(); if (el.dataset.sig === sig) return; el.dataset.sig = sig; el.innerHTML = this.html(); },
 
   html(){ const s = this.st;
+    const btn = (id, label, cls) => { const b = this.busy === id, a = this.ask === id;
+      return '<button type="button" class="crBtn ' + (cls || '') + (a ? ' lrAsk' : '') + '" data-ln="' + id + '"' + (this.busy ? ' disabled' : '') + '>' + (b ? (id === 'restart' ? 'Restarting…' : 'Opening…') : a ? (id === 'restart' ? 'Press again to restart' : 'Press again to open') : label) + '</button>'; };
+    const again = this.canRestart() ? '<div class="lrAgain">' + btn('restart', 'Restart ASTRA', 'go') + '</div>' : '';
     if (!s) return '<div class="lrNote">Looking at what is running…</div>';
-    if (s.missing) return '<div class="lrNote am">Restart ASTRA once to switch this panel on: its server was started before this part was added. Until then the desktop icons do the same.</div>';
-    if (s.down) return '<div class="lrNote am">ASTRA’s server did not answer, so nothing can be opened from here. The desktop icons still work.</div>';
+    if (s.missing) return '<div class="lrNote am">Restart ASTRA once to switch this panel on: its server was started before this part was added. Until then the desktop icons do the same.</div>' + again;
+    if (s.down) return '<div class="lrNote am">ASTRA’s server did not answer, so nothing can be opened from here. The desktop icons still work.</div>' + again;
     if (!s.usable) return '<div class="lrNote">Programs open from here only when ASTRA runs on this Windows PC. Use the desktop icons.</div>';
     const paper = [s.mt5, s.bridge === 'paper' || s.bridge === 'live', s.bnRead, s.bnTest].filter(Boolean).length, real = [s.mt5, s.bridge === 'live', s.bnRead, s.bnLive].filter(Boolean).length;
     const ready = (n, what, cls) => '<div class="lrCount ' + cls + (n === 4 ? ' full' : '') + '"><b>' + n + '<small>/4</small></b><span>' + what + (n === 4 ? ' · ready' : '') + '</span></div>';
-    const btn = (id, label, cls) => { const b = this.busy === id, a = this.ask === id;
-      return '<button type="button" class="crBtn ' + (cls || '') + (a ? ' lrAsk' : '') + '" data-ln="' + id + '"' + (this.busy ? ' disabled' : '') + '>' + (b ? 'Opening…' : a ? 'Press again to open' : label) + '</button>'; };
     const bridge = { off: 'not running', starting: 'window open, not answering yet', paper: 'running · read-only', live: 'running · REAL money (trading on)' }[s.bridge] || '';
     let h = '<div class="lrTop">' +
       '<div class="lrAll"><b>Start everything</b><small>Opens what is missing, in order, and skips what already runs. A window lists each step.</small>' +
@@ -74,10 +91,13 @@ const Launch = {
       const starting = (r[0] === 'bridge' || r[0] === 'bridgeLive') && s.bridge === 'starting';
       return '<div class="lrRow' + (up ? ' up' : '') + (real ? ' real' : '') + (starting ? ' wait' : '') + '"><i class="lrDot"></i><span class="lrStep">' + r[1] + '</span>' +
         '<div class="lrName"><b>' + r[2] + '</b><small>' + sub + '</small></div>' +
-        (up ? '<span class="lrOn">' + (real ? 'LIVE · real money' : 'running') + '</span>' : btn(r[0], 'Open', real ? 'am' : '')) + '</div>'; }).join('') + '</div>';
+        (up ? '<span class="lrOn">' + (real ? 'LIVE · real money' : 'running') + '</span>' : btn(r[0], 'Open', real ? 'am' : '')) + '</div>'; }).join('') +
+      '<div class="lrRow up lrAstra"><i class="lrDot"></i><span class="lrStep">6</span><div class="lrName"><b>ASTRA Terminal</b><small>' +
+        (this.canRestart() ? 'this program · Restart closes and reopens it; the bots pause for those few seconds' : 'this program · it can be restarted from here in the desktop app') + '</small></div>' +
+        '<span class="lrOn">running</span>' + (this.canRestart() ? btn('restart', 'Restart', '') : '') + '</div></div>';
     if (this.swap) h += '<div class="lrSwap"><span>The read-only MetaTrader link is running. The real-money one uses the same connection, so the read-only one closes first.</span>' + btn('swap', 'Close it and open the real-money link', 'am') + '</div>';
     if (this.msg) h += '<div class="lrMsg ' + (this.msgOk ? 'ok' : 'am') + '">' + this.esc(this.msg) + '</div>';
-    h += '<div class="lrNote">Still yours, as always: type <b>LIVE</b> in the red MetaTrader window, and type each Binance window’s six-digit <b>session code</b> into ASTRA (Binance → its ticket). The code changes every start. ASTRA itself is step 6. The desktop icons do the same as this panel.</div>';
+    h += '<div class="lrNote">Still yours, as always: type <b>LIVE</b> in the red MetaTrader window, and type each Binance window’s six-digit <b>session code</b> into ASTRA (Binance → its ticket). The code changes every start. The desktop icons do the same as this panel.</div>';
     return h; },
 
   click(e){ const b = e.target.closest('[data-ln]'); if (!b || b.disabled) return; e.preventDefault();
