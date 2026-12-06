@@ -74,7 +74,7 @@ const Launch = {
       const starting = (r[0] === 'bridge' || r[0] === 'bridgeLive') && s.bridge === 'starting';
       return '<div class="lrRow' + (up ? ' up' : '') + (real ? ' real' : '') + (starting ? ' wait' : '') + '"><i class="lrDot"></i><span class="lrStep">' + r[1] + '</span>' +
         '<div class="lrName"><b>' + r[2] + '</b><small>' + sub + '</small></div>' +
-        (up ? '<span class="lrOn">running</span>' : btn(r[0], 'Open', real ? 'am' : '')) + '</div>'; }).join('') + '</div>';
+        (up ? '<span class="lrOn">' + (real ? 'LIVE · real money' : 'running') + '</span>' : btn(r[0], 'Open', real ? 'am' : '')) + '</div>'; }).join('') + '</div>';
     if (this.swap) h += '<div class="lrSwap"><span>The read-only MetaTrader link is running. The real-money one uses the same connection, so the read-only one closes first.</span>' + btn('swap', 'Close it and open the real-money link', 'am') + '</div>';
     if (this.msg) h += '<div class="lrMsg ' + (this.msgOk ? 'ok' : 'am') + '">' + this.esc(this.msg) + '</div>';
     h += '<div class="lrNote">Still yours, as always: type <b>LIVE</b> in the red MetaTrader window, and type each Binance window’s six-digit <b>session code</b> into ASTRA (Binance → its ticket). The code changes every start. ASTRA itself is step 6. The desktop icons do the same as this panel.</div>';
