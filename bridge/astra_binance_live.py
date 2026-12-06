@@ -263,7 +263,7 @@ def _book_open(entry):
         _save_book(b)
 
 
-def _book_close(match, proceeds, by):
+def _book_close(match, proceeds, by, sold=None):
     """Move the matching open position to closed, with its result in USDT (before the sell fee)."""
     with _book_lock:
         b = _load_book()
@@ -271,7 +271,7 @@ def _book_close(match, proceeds, by):
             if match(p):
                 b["open"].remove(p)
                 p.update({"closedAt": int(time.time() * 1000), "proceeds": proceeds, "by": by,
-                          "exitPrice": None if not proceeds or not p.get("qty") else proceeds / p["qty"],
+                          "exitPrice": None if not proceeds or not (sold or p.get("qty")) else proceeds / (sold or p["qty"]),
                           "net": None if proceeds is None else round(proceeds - p.get("cost", 0), 8)})
                 b["closed"].append(p)
         _save_book(b)
@@ -579,9 +579,16 @@ def close_position(body):
                     if e.code != -2011:
                         _log("cancel-refused", {"symbol": sym, "orderListId": list_id}, {"code": e.code, "msg": e.message})
                         raise
+        # never more than this link's book holds for that position: the rest of the coin is yours
+        held = None
+        if list_id is not None:
+            with _book_lock:
+                bp = next((x for x in _load_book()["open"] if x.get("listId") == list_id), None)
+            if bp is not None:
+                held = float(bp.get("qty") or 0)
         a = _call("GET", "/api/v3/account", {"omitZeroBalances": "true"}, signed=True)
         free = next((float(b.get("free", 0)) for b in a.get("balances", []) if b.get("asset") == r["base"]), 0.0)
-        qty = floor_to(min(qty_in, free), r["step"])
+        qty = floor_to(min(qty_in, free, held if held is not None else qty_in), r["step"])
         px = price_now(sym)
         if qty < r["minQty"] or qty <= 0 or (r["minNotional"] and qty * px < r["minNotional"]):
             if list_id is not None:
@@ -596,7 +603,7 @@ def close_position(body):
         _log("close-position", req, sell)
         got = float(sell.get("cummulativeQuoteQty") or 0)
         if list_id is not None:
-            _book_close(lambda p: p.get("listId") == list_id, got, "closed")
+            _book_close(lambda p: p.get("listId") == list_id, got, "closed", float(sell.get("executedQty") or 0))
         return {"ok": True, "symbol": sym, "sold": float(sell.get("executedQty") or 0), "got": got, "orderId": sell.get("orderId")}
 
 

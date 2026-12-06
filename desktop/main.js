@@ -224,7 +224,21 @@ function buildMenu(){
   ]));
 }
 
-app.whenReady().then(async () => {
+/* ONE copy only. The bots, the live desk and the Binance links run inside the
+   window, so a second copy on the same profile would run every bot twice (two
+   paper trades, two live orders) and fight over the same storage. Opening the
+   app again just brings the running window to the front. */
+if (!app.requestSingleInstanceLock()){
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWin || mainWin.isDestroyed()) return;
+    if (mainWin.isMinimized()) mainWin.restore();
+    mainWin.show(); mainWin.focus();
+  });
+}
+
+if (app.hasSingleInstanceLock()) app.whenReady().then(async () => {
   await startServer();
   buildMenu();
   mainWin = makeWindow(URL_BASE, 'main', { width: 1600, height: 1000 });
