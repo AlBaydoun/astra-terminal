@@ -82,6 +82,9 @@ const BnPaper = {
           const a = '<span>' + (+p.qty.toPrecision(4)) + ' @ ' + fmtPrice(p.entry) + '</span>';
           h = h.split(a).join('<span>' + Z.esc(Z.sizeText(p)) + ' @ ' + fmtPrice(p.entry) + ' <i class="bnVenueTag">Binance</i></span>'); } } catch(e){}
         return h; }; Bots.openView._bnp = true; n++; }
+    /* the manual trade's size preview: "0.002 units" -> "0.002 BTC" (and "· Binance spot" when the map sends it there) */
+    if (typeof Bots !== 'undefined' && Bots.manualCalc && !Bots.manualCalc._bnp){ const m0 = Bots.manualCalc;
+      Bots.manualCalc = function(){ const res = m0.apply(this, arguments); try { Z.fixPreview(); } catch(e){} return res; }; Bots.manualCalc._bnp = true; }
     /* the trade analysis card: "0.002 units" -> "0.002 BTC · Binance spot" */
     if (typeof TradeAnalysis !== 'undefined' && TradeAnalysis.tradeDetail && !TradeAnalysis.tradeDetail._bnp){ const t0 = TradeAnalysis.tradeDetail;
       TradeAnalysis.tradeDetail = function(x){ const h = t0.apply(this, arguments), t = x && (x.t || x.trade || x);
@@ -91,6 +94,17 @@ const BnPaper = {
       Explorer.DIMS.splice(Math.min(2, Explorer.DIMS.length), 0, { id: 'venue', label: 'Platform', of: t => Z.isBn(t) ? 'BN' : 'JM', name: v => v === 'BN' ? 'Binance · spot, in coins and USDT' : 'JustMarkets · in lots', order: ['JM', 'BN'] }); n++; }
     return n >= 3; },
 
+  /* what one unit of a symbol without a MetaTrader contract is: the coin of a crypto pair, else the asset itself */
+  unitOf(sym){ try { const p = typeof LiveMap !== 'undefined' && LiveMap.pairOf ? LiveMap.pairOf(sym) : null; if (p) return p.replace(/USDT$/, ''); } catch(e){}
+    return null; },
+  fixPreview(){ const host = document.getElementById('mbCalc'); if (!host) return; const btn = document.getElementById('mbSym');
+    const sym = (typeof Bots !== 'undefined' && Bots.resolveSymbol && Bots.resolveSymbol(btn ? btn.dataset.val : '')) || (typeof STORE !== 'undefined' ? STORE.symbol : '');
+    if (!sym) return; const r = this.route('manual', sym, typeof Bots !== 'undefined' ? Bots.manualSide : 1), bn = !!(r && r.would === 'BN'), unit = this.unitOf(sym);
+    if (!unit) return;
+    const say = txt => txt.replace(/([0-9][0-9.e+-]*) units\b/g, (m, q) => q + ' ' + unit + (bn ? ' · Binance spot' : ''));
+    for (const c of host.querySelectorAll('.mbCell')){ const l = c.querySelector('label'), b = c.querySelector('b'); if (!l || !b) continue; const k = l.textContent.trim();
+      if ((k === 'Size' || k === 'Auto-fit') && / units\b/.test(b.textContent)) b.textContent = say(b.textContent);
+      if (bn && k === 'Estimated broker margin') b.textContent = 'none on Binance spot: the whole amount is your own money'; } },
   init(){ if (this._on) return; this._on = true; let n = 0;
     const all = () => { const a = this.wrapEngine() || (typeof BotEngine !== 'undefined' && BotEngine.check._bnp); const b = this.wrapViews(); return a && b; };
     if (!all()){ const w = setInterval(() => { if (all() || ++n > 120) clearInterval(w); }, 500); } },
