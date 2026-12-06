@@ -2979,6 +2979,38 @@ html.cpNoTicker #tickerStrip { display: none !important; }
 .mkLine .mkScope:first-child { flex-wrap: nowrap; }
 .mkLine.off .mkScope { opacity: .45; }
 
+/* the time machine (js/tmtime.js): the track under the chart, its playhead, and the signal tags on the chart (both looks) */
+.tmeTrack { display: grid; gap: 6px; margin-top: 8px; padding: 8px 10px 9px; border-radius: 12px; border: 1px solid rgba(79,216,247,.22); background: rgba(8,14,26,.94); color: #E6EEFF; font: 12px Inter, sans-serif; outline: none; }
+.tmeTrack:focus-visible { box-shadow: 0 0 0 2px rgba(79,216,247,.45); }
+.tmeHead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 26px; }
+.tmeHead > b { font: 800 10px/1 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .12em; color: #4FD8F7; }
+.tmeHead > span { color: #8696B4; font-size: 11.5px; } .tmeHead .tmeWhen { color: #E6EEFF; font-weight: 600; }
+.tmeHead .grow { flex: 1; }
+.tmeWhy { display: inline-flex; gap: 4px; flex-wrap: wrap; } .tmeWhy em { font: 700 10.5px Inter, sans-serif; font-style: normal; padding: 2px 6px; border-radius: 5px; background: rgba(126,156,224,.1); }
+.tmeSeg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: rgba(126,156,224,.08); } .tmeSeg .tmeBtn { height: 22px; padding: 0 7px; border-color: transparent; background: transparent; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+.tmeBtn { height: 26px; padding: 0 9px; border-radius: 7px; border: 1px solid rgba(126,156,224,.25); background: #0E1626; color: #C9D6EE; font: 600 11.5px Inter, sans-serif; cursor: pointer; white-space: nowrap; }
+.tmeBtn:hover { border-color: rgba(79,216,247,.7); color: #fff; } .tmeBtn.on { border-color: #4FD8F7; color: #04121A; background: #4FD8F7; } .tmeBtn.pri { min-width: 34px; } .tmeBtn.dead { opacity: .35; cursor: not-allowed; }
+.tmeFilm { position: relative; height: 74px; border-radius: 8px; background: linear-gradient(180deg, rgba(126,156,224,.07), rgba(126,156,224,.02)); border: 1px solid rgba(126,156,224,.12); overflow: hidden; }
+.tmeFilm canvas { display: block; width: 100%; height: 100%; cursor: ew-resize; touch-action: none; }
+.tmeMsg { display: grid; place-items: center; height: 100%; padding: 0 16px; text-align: center; color: #8696B4; font-size: 12px; }
+.tmeRead { display: flex; flex-wrap: wrap; gap: 5px; min-height: 22px; }
+.tmeRead > span { padding: 3px 8px; border-radius: 6px; background: rgba(126,156,224,.08); color: #8696B4; font-size: 11.5px; }
+.tmeRead b { color: #E6EEFF; font-weight: 700; margin-left: 2px; } .tmeRead .tmeSigs b { margin-left: 6px; }
+.tmeTrack .up, .tmeWhy .up { color: #3DDC97; } .tmeTrack .dn, .tmeWhy .dn { color: #FF6B7A; }
+#tmeCh { position: absolute; left: 10px; right: 74px; bottom: 30px; z-index: 40; margin: 0; backdrop-filter: blur(6px); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+#tmeRp { position: absolute; left: 8px; right: 76px; bottom: 26px; z-index: 6; margin: 0; backdrop-filter: blur(6px); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+#tmeSigs { position: absolute; z-index: 4; pointer-events: none; overflow: hidden; }
+.tmeSig { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; padding: 2px 4px; border: 0; border-radius: 4px; font: 700 9px/1 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .02em; cursor: pointer; white-space: nowrap; }
+.tmeSig.up { color: #7BE8B8; background: rgba(9,30,24,.85); box-shadow: inset 0 0 0 1px rgba(61,220,151,.5); }
+.tmeSig.dn { color: #FF9AA4; background: rgba(34,10,16,.85); box-shadow: inset 0 0 0 1px rgba(255,107,122,.5); }
+.tmeSig:hover, .tmeSig.cur { z-index: 2; color: #04121A; } .tmeSig.up:hover, .tmeSig.up.cur { background: #3DDC97; } .tmeSig.dn:hover, .tmeSig.dn.cur { background: #FF6B7A; }
+.tmeSig.more { opacity: .75; }
+.tmeSig.dot { width: 7px; height: 7px; padding: 0; border-radius: 50%; } .tmeSig.dot.up { background: #3DDC97; box-shadow: 0 0 0 1px rgba(4,18,26,.8); } .tmeSig.dot.dn { background: #FF6B7A; box-shadow: 0 0 0 1px rgba(4,18,26,.8); }
+.tmeSig.dot:hover, .tmeSig.dot.cur { transform: translate(-50%, -50%) scale(1.6); }
+#sgEv > div { cursor: pointer; border-radius: 6px; } #sgEv > div:hover { background: rgba(79,216,247,.08); }
+.rpTbIco.tmeIco.on { color: #04121A; background: #4FD8F7; }
+#rpCv[data-tool="tm"] { cursor: col-resize; }
+
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @media (max-height: 940px) { #tmDock button { min-height: 44px; gap: 2px; padding: 4px 2px; } #tmDock button svg { width: 19px; height: 19px; } #tmDock .tmLogo { width: 40px; height: 40px; margin-bottom: 4px; } }
