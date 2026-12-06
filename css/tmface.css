@@ -2909,6 +2909,9 @@ html.bnOff #bnPill { display: none !important; }
 .bnOffBar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 12px 14px; border-radius: 12px; border: 1px dashed rgba(240,185,11,.45); background: rgba(240,185,11,.05); }
 .bnOffBar > div { flex: 1; } .bnOffBar b { display: block; font: 700 13px Inter, sans-serif; color: #F0D78A; } .bnOffBar span { display: block; margin-top: 2px; font: 400 12px/1.45 Inter, sans-serif; color: #A9B6CF; }
 .bnOffBar .vnTag { margin: 0; }
+/* the result picked with the arrow keys (Enter opens it) */
+.srow.kbOn { background: rgba(0, 229, 255, .11); box-shadow: inset 3px 0 0 #00E5FF; }
+html[data-face="tm"] .srow.kbOn { background: linear-gradient(90deg, rgba(79,216,247,.16), rgba(79,216,247,.04)); box-shadow: inset 3px 0 0 #4FD8F7; }
 /* the market chips in symbol search (both looks) */
 .symScope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
 .symScope .ssLbl { font: 600 10.5px Inter, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #6F7E9C; margin-right: 4px; }

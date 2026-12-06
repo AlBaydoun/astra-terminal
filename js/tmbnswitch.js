@@ -53,8 +53,26 @@ const BnSwitch = {
     S.open = function(){ me.cur = me.scopeDefault(); return open.apply(this, arguments); };
     S.render = function(q){ const MS = typeof MarketSources !== 'undefined' ? MarketSources : null, sc = me.cur || me.scopeDefault(); let list0 = null;
       if (MS && sc !== 'all'){ list0 = MS.list; MS.list = function(){ return list0.call(this).filter(s => me.fits(s, sc)); }; }
-      try { return render.apply(this, arguments); } finally { if (list0) MS.list = list0; try { me.chips(); } catch(e){} } };
+      try { return render.apply(this, arguments); } finally { if (list0) MS.list = list0; try { me.chips(); } catch(e){} try { me.kbMark(0, false); } catch(e){} } };
     return true; },
+
+  /* the keyboard in the search window: ↑ ↓ move through the results, Enter opens the lit one.
+     It listens before the search box's own Enter (which always took the first row). */
+  kb: -1,
+  rows(){ return [...document.querySelectorAll('#symList .srow')]; },
+  kbMark(i, scroll){ const rows = this.rows(); if (!rows.length){ this.kb = -1; return; }
+    this.kb = Math.max(0, Math.min(rows.length - 1, i));
+    rows.forEach((r, j) => { const on = j === this.kb; r.classList.toggle('kbOn', on); r.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    if (scroll) rows[this.kb].scrollIntoView({ block: 'nearest' }); },
+  kbKey(e){ if (!e.target || e.target.id !== 'symInput' || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+    const rows = this.rows(); if (!rows.length) return;
+    const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8 }[e.key];
+    if (step){ e.preventDefault(); const at = this.kb < 0 ? 0 : this.kb; this.kbMark(step === 1 && at === rows.length - 1 ? 0 : step === -1 && at === 0 ? rows.length - 1 : at + step, true); return; }
+    if (e.key === 'Enter'){ const r = rows[this.kb < 0 ? 0 : Math.min(this.kb, rows.length - 1)]; if (!r) return;
+      e.preventDefault(); e.stopImmediatePropagation(); App.hideModal('symModal'); SymbolSearch.cb(r.dataset.sym); } },
+  kbInit(){ if (this._kbOn) return; this._kbOn = true;
+    document.addEventListener('keydown', e => this.kbKey(e), true);
+    document.addEventListener('mousemove', e => { const r = e.target.closest && e.target.closest('#symList .srow'); if (!r || r.classList.contains('kbOn')) return; const i = this.rows().indexOf(r); if (i >= 0) this.kbMark(i, false); }); },
 
   /* the palette (Ctrl+K): instruments of both markets, each with its badge, in the default scope */
   wrapPalette(){ if (typeof Face === 'undefined' || !Face.items) return false; if (Face._bnsw) return true; Face._bnsw = true;
@@ -153,7 +171,7 @@ const BnSwitch = {
     if (v.startsWith('scope:')) return this.setScopeDefault(v.slice(6));
     if (v === 'goto'){ const s = document.getElementById('crMk'); if (s && typeof TmSettings !== 'undefined'){ if (TmSettings.folded().has('crMk')) TmSettings.secAct('fold', 'crMk'); TmSettings.scrollTo(TmSettings.host, s); TmSettings.mark && TmSettings.mark('crMk'); } } },
 
-  init(){ if (this._on) return; this._on = true; this.guardFetch(); document.addEventListener('click', e => this.click(e));
+  init(){ if (this._on) return; this._on = true; this.guardFetch(); this.kbInit(); document.addEventListener('click', e => this.click(e));
     let n = 0; const t = setInterval(() => { const all = [this.wrapSources(), this.wrapSearch(), this.wrapPalette(), this.wrapMap(), this.wrapBots(), this.wrapLink()].every(Boolean);
       if ((all && this.ready()) || ++n > 240){ clearInterval(t); this.changed(); } }, 250);
     this.wrapSources(); this.wrapSearch(); this.wrapLink(); },
