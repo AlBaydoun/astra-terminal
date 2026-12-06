@@ -105,8 +105,36 @@ const BnPaper = {
     for (const c of host.querySelectorAll('.mbCell')){ const l = c.querySelector('label'), b = c.querySelector('b'); if (!l || !b) continue; const k = l.textContent.trim();
       if ((k === 'Size' || k === 'Auto-fit') && / units\b/.test(b.textContent)) b.textContent = say(b.textContent);
       if (bn && k === 'Estimated broker margin') b.textContent = 'none on Binance spot: the whole amount is your own money'; } },
+
+  /* The one-off fee corrections (Bots.repriceFees, HistoryFix) price every trade by
+     its symbol alone, with the JustMarkets commission. A Binance trade paid
+     Binance's 0.1% a side, so it keeps that fee: while repriceFees runs, Binance
+     records carry a marked symbol that the commission lookup answers with FEE; the
+     mark is taken off again before anything is left saved. HistoryFix leaves
+     Binance trades alone (no commission of theirs was ever wrong). */
+  TAG: '⁣bn',
+  wrapFeeTools(){ const Z = this; let n = 0;
+    if (typeof Bots !== 'undefined' && Bots.repriceFees){ if (!Bots.repriceFees._bnp){ const r0 = Bots.repriceFees;
+      Bots.repriceFees = function(opts){ return Z.feeRun(this, r0, arguments, opts); }; Bots.repriceFees._bnp = true; } n++; }
+    if (typeof HistoryFix !== 'undefined' && HistoryFix.fixTrade){ if (!HistoryFix.fixTrade._bnp){ const f0 = HistoryFix.fixTrade;
+      HistoryFix.fixTrade = function(t){ return Z.isBn(t) ? null : f0.apply(this, arguments); }; HistoryFix.fixTrade._bnp = true; } n++; }
+    return n === 2; },
+  feeRun(self, fn, args, opts){ const Z = this, T = this.TAG, E = BotEngine, cf = E.commissionFrac, tagged = [], dry = !!(opts && opts.dryRun);
+    const strip = s => typeof s === 'string' && s.endsWith(T) ? s.slice(0, -T.length) : s;
+    const recs = L => [...((L && L.closed) || []), ...((L && L.open) || [])];
+    const bots = (typeof BOTS !== 'undefined' ? BOTS : []).filter(b => !(self.isPage && self.isPage(b)));
+    for (const b of bots) for (const r of recs(self.ledgers && self.ledgers[b.id]))
+      if (Z.isBn(r) && typeof r.sym === 'string' && !r.sym.endsWith(T)){ r.sym += T; tagged.push(r); }
+    if (!tagged.length) return fn.apply(self, args);
+    E.commissionFrac = function(sym){ return typeof sym === 'string' && sym.endsWith(T) ? Z.FEE : cf.apply(this, arguments); };
+    try { return fn.apply(self, args); }
+    finally { E.commissionFrac = cf; for (const r of tagged) r.sym = strip(r.sym);
+      if (!dry){
+        for (const b of bots){ const L = self.ledgers && self.ledgers[b.id]; if (L && recs(L).some(r => Z.isBn(r))) try { E.save(b.id, L); } catch(e){} }
+        try { const bk = lsGet('astra_feefix_backup', null);
+          if (bk && bk.ledgers){ for (const L of Object.values(bk.ledgers)) for (const r of recs(L)) r.sym = strip(r.sym); lsSet('astra_feefix_backup', bk); } } catch(e){} } } },
   init(){ if (this._on) return; this._on = true; let n = 0;
-    const all = () => { const a = this.wrapEngine() || (typeof BotEngine !== 'undefined' && BotEngine.check._bnp); const b = this.wrapViews(); return a && b; };
+    const all = () => { const a = this.wrapEngine() || (typeof BotEngine !== 'undefined' && BotEngine.check._bnp); const b = this.wrapViews(); const c = this.wrapFeeTools(); return a && b && c; };
     if (!all()){ const w = setInterval(() => { if (all() || ++n > 120) clearInterval(w); }, 500); } },
 };
 if (document.readyState !== 'loading') BnPaper.init(); else document.addEventListener('DOMContentLoaded', () => BnPaper.init());
