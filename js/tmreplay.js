@@ -75,10 +75,10 @@ const Replay = {
   /* the trade's size in money: what a move of 1.0 in the price was worth. From the broker's value of one lot when the size is
      known, else from the trade's own result (profit ÷ the move it made) */
   unit(t){ if (this._u && this._u.t === t) return this._u.v; const v = this.unit0(t); this._u = { t, v }; return v; },
-  unit0(t){ const o = t.orig || {}, lots = +o.lots || 0; let pv = null; try { const sp = Feed.specFor(t.sym); if (sp && sp.pointValue > 0) pv = sp.pointValue; } catch(e){}
+  unit0(t){ const o = t.orig || {}, bn = o.venue === 'BN' || o.unit === 'coin' || t.venue === 'BN', lots = bn ? 0 : +o.lots || 0, size = bn && +(o.qty || o.lots) > 0 ? (typeof BnLive !== 'undefined' ? BnLive.num(+(o.qty || o.lots)) : String(+(o.qty || o.lots))) + ' ' + (o.coin || String(o.pair || o.broker || t.sym || '').replace(/USDT$/, '')) + ' · Binance' : null; let pv = null; try { const sp = Feed.specFor(t.sym); if (sp && sp.pointValue > 0) pv = sp.pointValue; } catch(e){}
     /* the trade's own result first, so every figure agrees with what it made; the broker's lot value only when the move was too small to tell */
-    const mv = (t.exit - t.entry) * t.dir; if (t.pnl != null && Math.abs(mv) / t.entry > 0.0001 && Math.sign(t.pnl) === Math.sign(mv)) return { u: Math.abs(t.pnl / mv), lots: lots || null };
-    if (pv && lots > 0) return { u: pv * lots, lots }; return { u: null, lots: lots || null }; },
+    const mv = (t.exit - t.entry) * t.dir; if (t.pnl != null && Math.abs(mv) / t.entry > 0.0001 && Math.sign(t.pnl) === Math.sign(mv)) return { u: Math.abs(t.pnl / mv), lots: lots || null, size };
+    if (pv && lots > 0) return { u: pv * lots, lots, size }; return { u: null, lots: lots || null, size }; },
   /* a move of the price in the trade's favour (+) or against it (−), as % and money */
   mv(t, move){ const u = this.unit(t).u; return { pct: move / t.entry * 100, usd: u != null ? move * u : null }; },
   $m(v){ return v == null || !isFinite(v) ? '' : (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: Math.abs(v) < 100 ? 2 : 0, maximumFractionDigits: Math.abs(v) < 100 ? 2 : 0 }); },
@@ -194,7 +194,7 @@ const Replay = {
   },
   money(){ const t = this.V.t, un = this.unit(t), { kT, kS } = this.reach(), P = this.V.P, iX = this.V.iX, tgt = t.tp > 0 ? Math.abs(t.tp - t.entry) : null, stp = t.sl > 0 ? Math.abs(t.entry - t.sl) : null, res = (t.exit - t.entry) * t.dir, cell = (cap, big, small, cls) => '<div class="rpMoneyC ' + (cls || '') + '"><small>' + cap + '</small><b>' + big + '</b><span>' + small + '</span></div>';
     const after = kT == null ? (t.tp > 0 ? 'not reached up to now' : 'no target was set') : kT <= iX ? 'reached ' + (kT - this.V.iE) + ' candles after the entry' : 'reached ' + (kT - iX) + ' candles after the close, ' + this.when(P.t[kT], t);
-    return '<div class="rpMoney">' + cell('ENTRY', this.px(t.entry), (t.dir > 0 ? 'buy' : 'sell') + ' · ' + this.when(P.t[this.V.iE], t) + (un.lots ? ' · ' + un.lots + ' lots' : '') + (un.u != null ? ' · worth ' + this.$m(t.entry * un.u).replace('+', '') : ''), 'cy') +
+    return '<div class="rpMoney">' + cell('ENTRY', this.px(t.entry), (t.dir > 0 ? 'buy' : 'sell') + ' · ' + this.when(P.t[this.V.iE], t) + (un.size ? ' · ' + un.size : un.lots ? ' · ' + un.lots + ' lots' : '') + (un.u != null ? ' · worth ' + this.$m(t.entry * un.u).replace('+', '') : ''), 'cy') +
       (tgt != null ? cell('IF THE TARGET HIT', this.sg(tgt / t.entry * 100, 2, '%') + (un.u != null ? ' · ' + this.$m(tgt * un.u) : ''), 'at ' + this.px(t.tp) + ' · ' + after, 'up') : cell('TARGET', '–', 'none set')) +
       (stp != null ? cell('IF THE STOP HIT', this.sg(-stp / t.entry * 100, 2, '%') + (un.u != null ? ' · ' + this.$m(-stp * un.u) : ''), 'at ' + this.px(t.sl) + (kS != null ? ' · touched ' + (kS <= iX ? 'while open' : (kS - iX) + ' candles after the close') : ' · never touched'), 'dn') : cell('STOP', '–', 'none recorded')) +
       cell('WHAT IT MADE', this.sg(res / t.entry * 100, 2, '%') + (t.pnl != null ? ' · ' + this.$m(t.pnl) : ''), 'closed at ' + this.px(t.exit) + ' · ' + this.esc(t.reason || ''), t.pnl > 0 ? 'up' : 'dn') +
@@ -299,7 +299,7 @@ const Replay = {
   /* the entry, and the exit once the playback reaches it: they glow, and an arrow on the edge shows the way when they are out of view */
   beacons(X, Y, w, h){ if (typeof Beacon === 'undefined') return; const { t, iE, iX } = this.V, box = this.$('rpCv') && this.$('rpCv').parentElement, un = this.unit(t), items = [];
     const back = i => () => this.zoomTo(i), LK = typeof PosLook !== 'undefined' ? PosLook.S('replay') : null;
-    items.push({ key: 'e', kind: 'entry', x: X(iE), y: Y(t.entry), color: '#4FD8F7', tag: 'ENTRY · ' + (t.dir > 0 ? 'BUY' : 'SELL'), sub: this.px(t.entry) + (un.lots ? ' · ' + un.lots + ' lots' : ''), dim: this.cur < iE, onClick: back(iE) });
+    items.push({ key: 'e', kind: 'entry', x: X(iE), y: Y(t.entry), color: '#4FD8F7', tag: 'ENTRY · ' + (t.dir > 0 ? 'BUY' : 'SELL'), sub: this.px(t.entry) + (un.size ? ' · ' + un.size : un.lots ? ' · ' + un.lots + ' lots' : ''), dim: this.cur < iE, onClick: back(iE) });
     { const { kT, kS } = this.reach(), seen = k => k != null && (this.cur >= k || this.future), atExit = (k, p) => Math.abs(t.exit - p) <= Math.abs(t.entry - p) * 0.05; /* closed right at it: the exit beacon says so */
       if (t.tp > 0 && !(seen(kT) && atExit(kT, t.tp))) items.push(seen(kT) ? { key: 't', kind: 'target', x: X(kT), y: Y(t.tp), color: '#3DDC97', tag: 'TARGET HIT', sub: this.px(t.tp) + ' · ' + this.pm(t, Math.abs(t.tp - t.entry)), onClick: back(kT) }
         : { key: 't', kind: 'target', x: X(iE), y: Y(t.tp), color: '#3DDC97', tag: 'TARGET', sub: this.px(t.tp) + ' · ' + this.pm(t, Math.abs(t.tp - t.entry)) + (kT == null ? ' · never reached' : ''), dim: true, flip: true, onClick: back(iE) });

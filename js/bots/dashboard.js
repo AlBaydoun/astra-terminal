@@ -995,7 +995,7 @@ const BotDash = {
         <td>${this.clock(p.entryTime)}</td>
         <td class="num">${this.held(p.entryTime, Date.now())}</td>
         <td class="num">${fmtPrice(p.entry)}</td>
-        <td class="num">${p.lots ? p.lots + ' lot' : +p.qty.toPrecision(4)}</td>
+        <td class="num">${(typeof BnPaper !== 'undefined' && BnPaper.isBn(p) ? BnPaper.sizeText(p) : p.lots ? p.lots + ' lot' : +p.qty.toPrecision(4))}</td>
         <td class="num">${fmtPrice(p.sl)}</td>
         <td class="num">${fmtPrice(p.tp)}</td>
         <td class="num ${pctClass(p.unreal || 0)}">${this.money(p.unreal || 0)}</td>
@@ -1045,7 +1045,7 @@ const BotDash = {
         <td class="num">${this.held(t.entryTime, t.exitTime)}</td>
         <td class="num">${fmtPrice(t.entry)}</td>
         <td class="num">${fmtPrice(t.exit)}</td>
-        <td class="num">${t.lots ? t.lots + ' lot' : +t.qty.toPrecision(4)}</td>
+        <td class="num">${(typeof BnPaper !== 'undefined' && BnPaper.isBn(t) ? BnPaper.sizeText(t) : t.lots ? t.lots + ' lot' : +t.qty.toPrecision(4))}</td>
         <td class="num">${fmtNum(this.notional(t))}</td>
         <td class="num">${this.risked(t) ? fmtNum(this.risked(t)) : '—'}</td>
         <td class="num ${pctClass(t.pnl)}">${this.money(t.pnl)}</td>

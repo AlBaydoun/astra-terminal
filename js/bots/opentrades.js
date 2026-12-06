@@ -168,7 +168,7 @@ const OpenTrades = {
       </div>
 
       <div class="otFacts">
-        <span><label>Size</label><b data-f="size">${p.lots ? p.lots + ' lot' : +p.qty.toPrecision(4)}</b></span>
+        <span><label>Size</label><b data-f="size">${(typeof BnPaper !== 'undefined' && BnPaper.isBn(p) ? BnPaper.sizeText(p) : p.lots ? p.lots + ' lot' : +p.qty.toPrecision(4))}</b></span>
         <span><label>Entry</label><b>${fmtPrice(p.entry)}</b></span>
         <span><label>Now</label><b data-f="px">${fmtPrice(l.px)}</b></span>
         <span><label>R so far</label><b class="${pctClass(l.rNow)}" data-f="r">${l.rNow.toFixed(2)}</b></span>
@@ -319,7 +319,7 @@ const OpenTrades = {
     const w = typeof PosLines !== 'undefined' && PosLines.openedAt ? PosLines.openedAt(p.entryTime) : null;
     const pc = l.value > 0 ? l.unreal / l.value * 100 : null;
     return {
-      size: p.lots ? p.lots + ' lot' : String(+p.qty.toPrecision(4)),
+      size: (typeof BnPaper !== 'undefined' && BnPaper.isBn(p) ? BnPaper.sizeText(p) : p.lots ? p.lots + ' lot' : String(+p.qty.toPrecision(4))),
       px: fmtPrice(l.px) + (l.stale ? ' ⚠' : ''),
       unreal: sign(l.unreal), pct: pc == null ? '—' : (pc >= 0 ? '+' : '') + pc.toFixed(2) + '%',
       r: (l.rNow >= 0 ? '+' : '') + l.rNow.toFixed(2),
@@ -503,7 +503,7 @@ const OpenTrades = {
       set('totp', l.toTp == null ? 'none' : this.gap(l.pctToTp, l.cashToTp));
       set('mfe', '+' + fmtNum(p.mfe || 0) + ' / -' + fmtNum(p.mae || 0));
       set('held', l.held);
-      set('size',p.lots?p.lots+' lot':String(+p.qty.toPrecision(4)));
+      set('size',(typeof BnPaper !== 'undefined' && BnPaper.isBn(p) ? BnPaper.sizeText(p) : p.lots?p.lots+' lot':String(+p.qty.toPrecision(4))));
       const trail=p.trail!==undefined?p.trail:(Bots.cfg(row.bot)||{}).trail;
       for(const [field,on] of [['adjusted',p.touched],['trailing',trail],['stale',l.stale]])card.querySelector('[data-f="'+field+'"]').hidden=!on;
       const trailing=card.querySelector('[data-ottrail]');
