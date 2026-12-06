@@ -10,7 +10,7 @@
    POST /api/launch {id}          open one of LINKS (or skip it when it is already running)
    POST /api/launch {id:'swap'}   close the READ-ONLY MetaTrader link so the real-money one can start
    GET  /api/launch/auto          which links open by themselves when ASTRA starts
-   POST /api/launch/auto {on:[]}  change that list (only ids from AUTO_IDS)
+   POST /api/launch/auto {on:[]}  change that list (only ids from AUTO_IDS); {binance:false} = ASTRA's Binance switch is off: no Binance link opens
    POST /api/launch/autostart     open that list (the desktop app calls it once at start)
    ASTRA_LAUNCH_DRY=1 makes it say what it would open, for tests. */
 const { spawn, execFile } = require('child_process');
@@ -36,10 +36,16 @@ const DRY = process.env.ASTRA_LAUNCH_DRY === '1';
 /* the links that may open by themselves when ASTRA starts: read-only and play-money ones only, never a real-money link */
 const AUTO_IDS = ['bridge', 'bnRead', 'bnTest'];
 const AUTO_FILE = path.join(process.env.ASTRA_DATA_DIR || path.join(os.homedir(), 'astra-data'), 'launch-auto.json');
-function autoGet(){ try { const j = JSON.parse(fs.readFileSync(AUTO_FILE, 'utf8')); return AUTO_IDS.filter(x => Array.isArray(j.on) && j.on.includes(x)); } catch(e){ return AUTO_IDS.slice(); } }
-function autoSet(on){ const list = AUTO_IDS.filter(x => Array.isArray(on) && on.includes(x)); fs.mkdirSync(path.dirname(AUTO_FILE), { recursive: true }); fs.writeFileSync(AUTO_FILE, JSON.stringify({ on: list, savedAt: new Date().toISOString() }, null, 2)); return list; }
+function autoRead(){ try { const j = JSON.parse(fs.readFileSync(AUTO_FILE, 'utf8')); return j && typeof j === 'object' ? j : {}; } catch(e){ return {}; } }
+function autoGet(){ const j = autoRead(); return Array.isArray(j.on) ? AUTO_IDS.filter(x => j.on.includes(x)) : AUTO_IDS.slice(); }
+/* ASTRA's one Binance switch (Settings -> Markets), copied here by the page so that nothing on this PC opens a Binance link while it is off */
+function binanceOn(){ return autoRead().binance !== false; }
+const BN_IDS = ['bnRead', 'bnTest', 'bnLive'];
+function autoSet(on, binance){ const j = autoRead(), list = Array.isArray(on) ? AUTO_IDS.filter(x => on.includes(x)) : autoGet();
+  const bn = typeof binance === 'boolean' ? binance : j.binance !== false;
+  fs.mkdirSync(path.dirname(AUTO_FILE), { recursive: true }); fs.writeFileSync(AUTO_FILE, JSON.stringify({ on: list, binance: bn, savedAt: new Date().toISOString() }, null, 2)); return list; }
 async function autostart(){ if (!usable()) return { ok: false, why: 'only on this Windows PC' }; const did = [];
-  for (const id of autoGet()){ try { const r = await launch(id); did.push({ id, did: r.did || r.why || '' }); } catch(e){ did.push({ id, did: e.message }); } await new Promise(r => setTimeout(r, 600)); }
+  for (const id of autoGet()){ if (!binanceOn() && BN_IDS.includes(id)){ did.push({ id, did: 'skipped: Binance is switched off in ASTRA' }); continue; } try { const r = await launch(id); did.push({ id, did: r.did || r.why || '' }); } catch(e){ did.push({ id, did: e.message }); } await new Promise(r => setTimeout(r, 600)); }
   return { ok: true, did }; }
 
 function usable(){ return process.platform === 'win32' && (process.env.ASTRA_HOST || '127.0.0.1') === '127.0.0.1'; }
@@ -79,6 +85,7 @@ async function launch(id){
     return { ok: !(await portUp(8644)), did: 'closed the read-only MetaTrader link', why: (await portUp(8644)) ? 'It is still open: close its window ("ASTRA - MT5 Bridge") yourself.' : '' };
   }
   const link = LINKS[id]; if (!link) return { ok: false, why: 'unknown program' };
+  if (BN_IDS.includes(id) && !binanceOn()) return { ok: false, bnOff: true, why: 'Binance is switched off in Settings → Markets. Switch it on there first.' };
   const s = await status();
   if (id === 'mt5' && s.mt5) return { ok: true, already: true, did: 'MetaTrader 5 is already open' };
   if (id === 'mt5' && !s.mt5Installed) return { ok: false, why: 'MetaTrader 5 was not found at ' + MT5 };
@@ -99,9 +106,9 @@ async function handle(req, res, url, sendJSON){
     let body = ''; for await (const c of req){ body += c; if (body.length > 2000){ sendJSON(res, { error: 'too_big' }, 413, 0); return null; } }
     try { return JSON.parse(body || '{}') || {}; } catch(e){ sendJSON(res, { error: 'bad_json' }, 400, 0); return null; } };
   if (url.pathname === '/api/launch/auto'){
-    if (req.method === 'GET') return sendJSON(res, { ok: true, on: autoGet(), ids: AUTO_IDS }, 200, 0);
+    if (req.method === 'GET') return sendJSON(res, { ok: true, on: autoGet(), ids: AUTO_IDS, binance: binanceOn() }, 200, 0);
     const j = await post(); if (!j) return;
-    try { return sendJSON(res, { ok: true, on: autoSet(j.on) }, 200, 0); } catch(e){ return sendJSON(res, { ok: false, why: e.message }, 200, 0); } }
+    try { return sendJSON(res, { ok: true, on: autoSet(j.on, j.binance), binance: binanceOn() }, 200, 0); } catch(e){ return sendJSON(res, { ok: false, why: e.message }, 200, 0); } }
   if (url.pathname === '/api/launch/autostart'){ const j = await post(); if (!j) return; return sendJSON(res, await autostart(), 200, 0); }
   if (url.pathname === '/api/launch'){
     if (req.method !== 'POST') return sendJSON(res, { error: 'method_not_allowed' }, 405, 0);
@@ -114,4 +121,4 @@ async function handle(req, res, url, sendJSON){
   return sendJSON(res, { error: 'not_found' }, 404, 0);
 }
 
-module.exports = { handle, status, launch, autostart, autoGet, LINKS };
+module.exports = { handle, status, launch, autostart, autoGet, binanceOn, LINKS };

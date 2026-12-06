@@ -9,6 +9,10 @@ param([ValidateSet('paper', 'real')][string]$Mode = 'paper', [switch]$DryRun)   
 
 $ErrorActionPreference = 'Continue'
 $Root = Split-Path -Parent $PSScriptRoot
+# ASTRA's one Binance switch (Settings -> Markets): ASTRA copies it to launch-auto.json; off = no Binance link opens
+$DataDir = if ($env:ASTRA_DATA_DIR) { $env:ASTRA_DATA_DIR } else { Join-Path $HOME 'astra-data' }
+$BnOn = $true
+try { $auto = Get-Content -Raw -Path (Join-Path $DataDir 'launch-auto.json') -ErrorAction Stop | ConvertFrom-Json; if ($auto.binance -eq $false) { $BnOn = $false } } catch { }
 $MT5 = 'C:\Program Files\JustMarkets MetaTrader 5\terminal64.exe'
 
 function Say([string]$t, [string]$c = 'Gray') { Write-Host ('  ' + $t) -ForegroundColor $c }
@@ -60,6 +64,9 @@ if ($Mode -eq 'paper') {
   }
 }
 
+if (-not $BnOn) {
+  Say '3-5 Binance links ........ skipped: Binance is switched off in ASTRA (Settings -> Markets)' DarkGray
+} else {
 # 3  Binance account link (read-only: balances, orders, fills)
 if (PortUp 8645) { Say '3  Binance account link .... already running' Green } else { Say '3  Binance account link .... opening (read-only)' Yellow; Open 'START-BINANCE-LINK.bat' }
 
@@ -69,6 +76,7 @@ if ($Mode -eq 'paper') {
 } else {
   # 5  Binance LIVE (real money)
   if (PortUp 8647) { Say '5  Binance LIVE link ....... already running' Green } else { Say '5  Binance LIVE link ....... opening: TYPE YOUR BINANCE TRADING KEY IN ITS WINDOW' Red; Open 'START-BINANCE-LIVE.bat' }
+}
 }
 
 # wait for the MetaTrader link so ASTRA finds it at once
@@ -81,7 +89,9 @@ if ($astra) { Say ('6  ASTRA ................... already open' + $(if (@($astra)
 else { Say '6  ASTRA ................... opening' Yellow; if (-not $DryRun) { Start-Process -FilePath (Join-Path $Root 'START-ASTRA-DESKTOP.bat') -WorkingDirectory $Root -WindowStyle Minimized | Out-Null } }
 
 Write-Host ''
-if ($Mode -eq 'real') {
+if (-not $BnOn) {
+  if ($Mode -eq 'real') { Say 'Still yours to do in ASTRA: arm the bots you want in LIVE, as always.' Red }
+} elseif ($Mode -eq 'real') {
   Say 'Still yours to do in ASTRA (Settings -> Binance):' Red
   Say '  - type the six-digit SESSION CODE shown in the Binance LIVE window into the Binance live ticket' Red
   Say '  - arm the bots you want in LIVE, as always' Red

@@ -27,8 +27,13 @@ const Launch = {
   hurry(){ this.fast = Date.now() + 30000; clearInterval(this._t);
     this._t = setInterval(() => { if (Date.now() > this.fast || !document.getElementById('crRunBody')){ clearInterval(this._t); return; } this.refresh(); }, 1500); },
 
+  bnOn(){ try { return typeof BnSwitch === 'undefined' || BnSwitch.on(); } catch(e){ return true; } },
+  BN: ['bnRead', 'bnTest', 'bnLive'],
   async open(id, sure, swapped){
     if (this.busy) return;
+    if (this.BN.includes(id) && !this.bnOn()){ this.msg = 'Binance is switched off in Settings → Markets, so its links stay closed. Switch it on there first.'; this.msgOk = false; this.paint(); return; }
+    /* the start-everything script reads the switch from ASTRA's server: make sure it has the latest */
+    if ((id === 'allPaper' || id === 'allReal') && typeof BnSwitch !== 'undefined') try { await BnSwitch.syncServer(); } catch(e){}
     if (!sure && (id === 'allReal' || id === 'bnLive' || id === 'bridgeLive' || id === 'restart') && (this.ask !== id || Date.now() - this.askAt > 6000)){
       this.ask = id; this.askAt = Date.now(); this.paint(); setTimeout(() => { if (this.ask === id){ this.ask = ''; this.paint(); } }, 6000); return; }
     if (id === 'restart'){ if (!this.canRestart()) return; this.ask = ''; this.busy = id; this.msg = 'ASTRA is restarting. It is back in a few seconds.'; this.msgOk = true; this.paint();
@@ -74,7 +79,7 @@ const Launch = {
     catch(e){ this.msg = 'ASTRA’s server did not answer, so it was not saved.'; this.msgOk = false; }
     this._autoBusy = 0; this.paint(); },
   canRestart(){ return !!(window.astraDesktop && typeof window.astraDesktop.restart === 'function'); },
-  sig(){ const s = this.st || {}; return JSON.stringify([s.mt5, s.mt5Installed, s.bridge, s.bnRead, s.bnTest, s.bnLive, s.usable, s.missing, s.down, this.busy, this.msg, this.ask, this.swap, this.auto && this.auto.on]); },
+  sig(){ const s = this.st || {}; return JSON.stringify([s.mt5, s.mt5Installed, s.bridge, s.bnRead, s.bnTest, s.bnLive, s.usable, s.missing, s.down, this.busy, this.msg, this.ask, this.swap, this.auto && this.auto.on, this.bnOn()]); },
   paint(el){ el = el || document.getElementById('crRunBody'); if (!el) return;
     if (Date.now() - this.at > 4000 && !this._ref){ this._ref = 1; this.refresh().finally(() => { this._ref = 0; }); }
     const sig = this.sig(); if (el.dataset.sig === sig) return; el.dataset.sig = sig; el.innerHTML = this.html(); },
@@ -87,17 +92,19 @@ const Launch = {
     if (s.missing) return '<div class="lrNote am">Restart ASTRA once to switch this panel on: its server was started before this part was added. Until then the desktop icons do the same.</div>' + again;
     if (s.down) return '<div class="lrNote am">ASTRA’s server did not answer, so nothing can be opened from here. The desktop icons still work.</div>' + again;
     if (!s.usable) return '<div class="lrNote">Programs open from here only when ASTRA runs on this Windows PC. Use the desktop icons.</div>';
-    const paper = [s.mt5, s.bridge === 'paper' || s.bridge === 'live', s.bnRead, s.bnTest].filter(Boolean).length, real = [s.bridge === 'live', s.bnLive].filter(Boolean).length, shared = s.mt5 && s.bnRead;
+    const bn = this.bnOn(), paper = [s.mt5, s.bridge === 'paper' || s.bridge === 'live', bn && s.bnRead, bn && s.bnTest].filter(Boolean).length, real = [s.bridge === 'live', bn && s.bnLive].filter(Boolean).length, shared = s.mt5 && (s.bnRead || !bn);
+    const pOf = bn ? 4 : 2, rOf = bn ? 2 : 1;
     /* paper: the four programs paper trading uses. Real money: only its own two links; "ready" also needs MetaTrader 5 and the Binance account link, which both share */
     const ready = (n, of, what, cls, full, note, tip) => '<div class="lrCount ' + cls + (full ? ' full' : '') + '" title="' + tip + '"><b>' + n + '<small>/' + of + '</small></b><span>' + what + (full ? ' · ready' : note ? ' · ' + note : '') + '</span></div>';
     const bridge = { off: 'not running', starting: 'window open, not answering yet', paper: 'running · read-only', live: 'running · REAL money (trading on)' }[s.bridge] || '';
     let h = '<div class="lrTop">' +
       '<div class="lrAll"><b>Start everything</b><small>Opens what is missing, in order, and skips what already runs. A window lists each step.</small>' +
         '<div class="lrAllBtns">' + btn('allPaper', 'Start all · paper', 'go') + btn('allReal', 'Start all · REAL money', 'dn') + '</div></div>' +
-      ready(paper, 4, 'paper', 'pp', paper === 4, '', 'Counts MetaTrader 5, the MetaTrader link (paper), the Binance account link and the Binance testnet link') +
-      ready(real, 2, 'real money', 'rm', real === 2 && shared, real === 2 && !shared ? 'needs ' + (!s.mt5 ? 'MetaTrader 5' : 'the account link') : '', 'Counts the two real-money links: MetaTrader link (REAL money) and Binance link (REAL money). Ready also needs MetaTrader 5 and the Binance account link running') + '</div>';
-    const row = r => { const up = !!r[4](s), real = r[5];
+      ready(paper, pOf, 'paper', 'pp', paper === pOf, '', bn ? 'Counts MetaTrader 5, the MetaTrader link (paper), the Binance account link and the Binance testnet link' : 'Counts MetaTrader 5 and the MetaTrader link (paper). Binance is switched off') +
+      ready(real, rOf, 'real money', 'rm', real === rOf && shared, real === rOf && !shared ? 'needs ' + (!s.mt5 ? 'MetaTrader 5' : 'the account link') : '', bn ? 'Counts the two real-money links: MetaTrader link (REAL money) and Binance link (REAL money). Ready also needs MetaTrader 5 and the Binance account link running' : 'Counts the MetaTrader link (REAL money). Ready also needs MetaTrader 5. Binance is switched off') + '</div>';
+    const row = r => { const off = !bn && this.BN.includes(r[0]), up = !!r[4](s), real = r[5];
       let sub = r[3];
+      if (off) return '<div class="lrRow lrOff' + (real ? ' real' : '') + '"><i class="lrDot"></i><span class="lrStep">' + r[1] + '</span><div class="lrName"><b>' + r[2] + '</b><small>' + (up ? 'still running from before: close its window if you no longer need it' : 'Binance is switched off in Settings → Markets') + '</small></div><span class="lrOffTag">Binance off</span></div>';
       if (r[0] === 'bridge' || r[0] === 'bridgeLive') sub += ' · <em>' + bridge + '</em>';
       if (r[0] === 'mt5' && !s.mt5Installed) sub = 'not found where ASTRA expects it: open it yourself';
       const starting = (r[0] === 'bridge' || r[0] === 'bridgeLive') && s.bridge === 'starting';
@@ -111,14 +118,15 @@ const Launch = {
         '<span class="lrOn">running</span>' + (this.canRestart() ? btn('restart', 'Restart', '') : '') + '</div>' +
       '<div class="lrReal"><div class="lrGroup real"><span>Real money</span><small>each opens only when you press it, twice</small></div>' + this.ROWS.filter(r => r[5]).map(row).join('') + '</div></div>';
     if (this.auto && Array.isArray(this.auto.ids)){ const on = new Set(this.auto.on || []), nm = { bridge: 'MetaTrader link · paper', bnRead: 'Binance account link', bnTest: 'Binance testnet link' };
-      h += '<div class="lrAuto"><div><b>When ASTRA opens</b><small>The lit ones open by themselves, each in its own window; what already runs is skipped. Real-money links never open by themselves.</small></div><div class="lrAutoBtns">' +
-        this.auto.ids.map(id => '<button type="button" class="lrChip' + (on.has(id) ? ' on' : '') + '" data-lnauto="' + id + '" aria-pressed="' + on.has(id) + '" title="' + (on.has(id) ? 'Press so it no longer opens by itself' : 'Press so it opens by itself when ASTRA starts') + '"><i></i>' + (nm[id] || id) + '</button>').join('') + '</div></div>'; }
+      h += '<div class="lrAuto"><div><b>When ASTRA opens</b><small>The lit ones open by themselves, each in its own window; what already runs is skipped. Real-money links never open by themselves.' + (bn ? '' : ' Binance is switched off, so its links stay closed.') + '</small></div><div class="lrAutoBtns">' +
+        this.auto.ids.map(id => { const dead = !bn && this.BN.includes(id), lit = on.has(id) && !dead;
+          return '<button type="button" class="lrChip' + (lit ? ' on' : '') + (dead ? ' dead' : '') + '" data-lnauto="' + id + '" aria-pressed="' + lit + '"' + (dead ? ' disabled' : '') + ' title="' + (dead ? 'Binance is switched off in Settings → Markets' : on.has(id) ? 'Press so it no longer opens by itself' : 'Press so it opens by itself when ASTRA starts') + '"><i></i>' + (nm[id] || id) + '</button>'; }).join('') + '</div></div>'; }
     if (this.swap) h += '<div class="lrSwap"><span>The read-only MetaTrader link is running. The real-money one uses the same connection, so the read-only one closes first.</span>' + btn('swap', 'Close it and open the real-money link', 'am') + '</div>';
     if (this.msg) h += '<div class="lrMsg ' + (this.msgOk ? 'ok' : 'am') + '">' + this.esc(this.msg) + '</div>';
     h += '<div class="lrNote">Still yours, as always: type <b>LIVE</b> in the red MetaTrader window, and type each Binance window’s six-digit <b>session code</b> into ASTRA (Binance → its ticket). The code changes every start. The desktop icons do the same as this panel.</div>';
     return h; },
 
-  click(e){ const a = e.target.closest('[data-lnauto]'); if (a){ e.preventDefault(); this.toggleAuto(a.dataset.lnauto); return; }
+  click(e){ const a = e.target.closest('[data-lnauto]'); if (a){ e.preventDefault(); if (!a.disabled) this.toggleAuto(a.dataset.lnauto); return; }
     const b = e.target.closest('[data-ln]'); if (!b || b.disabled) return; e.preventDefault();
     const id = b.dataset.ln; this.open(id); },
   init(){ document.addEventListener('click', e => this.click(e)); },
