@@ -80,6 +80,13 @@ async function restart(){
 /* only ASTRA's own pages may ask */
 ipcMain.handle('astra-restart', e => { const u = (e.senderFrame && e.senderFrame.url) || ''; if (!u.startsWith(URL_BASE)) return false; setTimeout(restart, 50); return true; });
 
+/* ---------- the links that open by themselves at start (Settings → Start & links → When ASTRA opens) ----------
+   Read-only and play-money links only; whatever already runs is skipped. */
+function autoOpen(){
+  const req = http.request(URL_BASE + 'api/launch/autostart', { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': 2 } }, r => r.resume());
+  req.on('error', () => {}); req.end('{}');
+}
+
 /* ---------- links that lead outside ASTRA ----------
    Only web addresses (http / https) are handed to the real browser; anything else (file:, other
    programs' link schemes) is ignored, so no page can make Windows start a program. */
@@ -260,6 +267,7 @@ if (app.hasSingleInstanceLock()) app.whenReady().then(async () => {
   buildMenu();
   mainWin = makeWindow(URL_BASE, 'main', { width: 1600, height: 1000 });
   mainWin.on('closed', () => { mainWin = null; });
+  autoOpen();
 });
 
 app.on('window-all-closed', () => app.quit());

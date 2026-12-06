@@ -20,6 +20,7 @@ const Launch = {
     try { const r = await fetch(this.base() + '/api/launch/status', { cache: 'no-store' });
       this.st = r.status === 404 ? { missing: true } : r.ok ? await r.json() : { down: true }; }
     catch(e){ this.st = { down: true }; }
+    if (!this.auto && this.st && this.st.ok) try { const r = await fetch(this.base() + '/api/launch/auto', { cache: 'no-store' }); if (r.ok) this.auto = await r.json(); } catch(e){}
     this.at = Date.now(); this.paint();
   },
   /* after a click, look every 1.5 s for half a minute so the lights follow the windows opening */
@@ -67,8 +68,13 @@ const Launch = {
     if (id === 'bnLive') return first + '. The first time, type your Binance trading key in its window; after that it remembers it.';
     return first + '.'; },
 
+  /* which links open by themselves when ASTRA starts (kept by ASTRA's server, so the desktop app can read it before any page loads) */
+  async toggleAuto(id){ if (!this.auto || this._autoBusy) return; const on = new Set(this.auto.on || []); on.has(id) ? on.delete(id) : on.add(id); this._autoBusy = 1;
+    try { const r = await fetch(this.base() + '/api/launch/auto', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: [...on] }) }); const j = await r.json(); if (j.ok) this.auto = Object.assign({}, this.auto, { on: j.on }); else { this.msg = j.why || 'It was not saved.'; this.msgOk = false; } }
+    catch(e){ this.msg = 'ASTRA’s server did not answer, so it was not saved.'; this.msgOk = false; }
+    this._autoBusy = 0; this.paint(); },
   canRestart(){ return !!(window.astraDesktop && typeof window.astraDesktop.restart === 'function'); },
-  sig(){ const s = this.st || {}; return JSON.stringify([s.mt5, s.mt5Installed, s.bridge, s.bnRead, s.bnTest, s.bnLive, s.usable, s.missing, s.down, this.busy, this.msg, this.ask, this.swap]); },
+  sig(){ const s = this.st || {}; return JSON.stringify([s.mt5, s.mt5Installed, s.bridge, s.bnRead, s.bnTest, s.bnLive, s.usable, s.missing, s.down, this.busy, this.msg, this.ask, this.swap, this.auto && this.auto.on]); },
   paint(el){ el = el || document.getElementById('crRunBody'); if (!el) return;
     if (Date.now() - this.at > 4000 && !this._ref){ this._ref = 1; this.refresh().finally(() => { this._ref = 0; }); }
     const sig = this.sig(); if (el.dataset.sig === sig) return; el.dataset.sig = sig; el.innerHTML = this.html(); },
@@ -99,12 +105,16 @@ const Launch = {
       '<div class="lrRow up lrAstra"><i class="lrDot"></i><span class="lrStep">6</span><div class="lrName"><b>ASTRA Terminal</b><small>' +
         (this.canRestart() ? 'this program · Restart closes and reopens it; the bots pause for those few seconds' : 'this program · it can be restarted from here in the desktop app') + '</small></div>' +
         '<span class="lrOn">running</span>' + (this.canRestart() ? btn('restart', 'Restart', '') : '') + '</div></div>';
+    if (this.auto && Array.isArray(this.auto.ids)){ const on = new Set(this.auto.on || []), nm = { bridge: 'MetaTrader link · paper', bnRead: 'Binance account link', bnTest: 'Binance testnet link' };
+      h += '<div class="lrAuto"><div><b>When ASTRA opens</b><small>The lit ones open by themselves, each in its own window; what already runs is skipped. Real-money links never open by themselves.</small></div><div class="lrAutoBtns">' +
+        this.auto.ids.map(id => '<button type="button" class="lrChip' + (on.has(id) ? ' on' : '') + '" data-lnauto="' + id + '" aria-pressed="' + on.has(id) + '" title="' + (on.has(id) ? 'Press so it no longer opens by itself' : 'Press so it opens by itself when ASTRA starts') + '"><i></i>' + (nm[id] || id) + '</button>').join('') + '</div></div>'; }
     if (this.swap) h += '<div class="lrSwap"><span>The read-only MetaTrader link is running. The real-money one uses the same connection, so the read-only one closes first.</span>' + btn('swap', 'Close it and open the real-money link', 'am') + '</div>';
     if (this.msg) h += '<div class="lrMsg ' + (this.msgOk ? 'ok' : 'am') + '">' + this.esc(this.msg) + '</div>';
     h += '<div class="lrNote">Still yours, as always: type <b>LIVE</b> in the red MetaTrader window, and type each Binance window’s six-digit <b>session code</b> into ASTRA (Binance → its ticket). The code changes every start. The desktop icons do the same as this panel.</div>';
     return h; },
 
-  click(e){ const b = e.target.closest('[data-ln]'); if (!b || b.disabled) return; e.preventDefault();
+  click(e){ const a = e.target.closest('[data-lnauto]'); if (a){ e.preventDefault(); this.toggleAuto(a.dataset.lnauto); return; }
+    const b = e.target.closest('[data-ln]'); if (!b || b.disabled) return; e.preventDefault();
     const id = b.dataset.ln; this.open(id); },
   init(){ document.addEventListener('click', e => this.click(e)); },
 };
