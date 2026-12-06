@@ -4,13 +4,6 @@ chcp 65001 >nul 2>&1
 title ASTRA - Binance TESTNET trading (play money)
 cd /d "%~dp0bridge"
 
-echo.
-echo   ASTRA BINANCE TESTNET TRADING - PLAY MONEY ONLY
-echo   ===============================================
-echo   Places orders on Binance's TEST exchange (testnet.binance.vision), never on the real one.
-echo   You type the testnet key below; it is kept only while this window is open.
-echo.
-
 set "PY="
 py -3 -c "import sys" >nul 2>&1 && set "PY=py -3"
 if not defined PY python -c "import sys" >nul 2>&1 && set "PY=python"

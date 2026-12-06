@@ -8,8 +8,11 @@ exchange is not in this file, and every order request checks that it is going to
 (or, for tests, to a stand-in on this PC) before it leaves.
 
 How it is kept under your control, the way MetaTrader trading is:
-  - the testnet key is typed in THIS window when it starts; it is kept in memory only, never
-    written to disk, never sent to ASTRA, and gone when you close the window
+  - the testnet key is typed in THIS window the first time; once the testnet accepts it, it is
+    remembered in your user folder (astra-data/binance-testnet-key.json, never inside the ASTRA
+    folder, never sent to ASTRA) so later starts need nothing typed. It is a TESTNET key: it
+    cannot reach a real Binance account. "--new-key" asks for a different one; a remembered key
+    the testnet refuses (revoked, expired) is asked for again
   - it prints a six-digit session code; ASTRA must send that code with every order, and five
     wrong codes lock trading until you restart the window
   - spot BUY only, on USDT pairs, up to a ceiling per order (--max-usdt, 100 USDT by default),
@@ -46,6 +49,7 @@ LOCAL_BASE = re.compile(r"^http://(127\.0\.0\.1|localhost):\d{2,5}$")     # a st
 PORT = 8646
 DATA_DIR = os.path.join(os.path.expanduser("~"), "astra-data")
 LOG_FILE = os.path.join(DATA_DIR, "binance-testnet-orders.jsonl")
+KEY_FILE = os.path.join(DATA_DIR, "binance-testnet-key.json")     # the TESTNET key only (play money), remembered on this PC
 ALLOWED_ORIGIN = re.compile(r"^http://(localhost|127\.0\.0\.1)(:\d{1,5})?$")
 SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,16}USDT$")
 MAX_USDT = 100.0
@@ -54,7 +58,7 @@ MAX_WRONG_CODES = 5
 
 BASE = TEST_BASE
 STARTED_AT = int(time.time() * 1000)
-_key = None              # {"key": ..., "secret": ...}: memory only
+_key = None              # {"key": ..., "secret": ...}: also kept in KEY_FILE once the testnet accepts it
 _code = ""               # the session code shown in this window
 _wrong = 0
 _locked = False
@@ -183,6 +187,32 @@ def price_now(symbol):
 
 
 # ---------------------------------------------------------------- reading
+def _load_saved_key():
+    try:
+        with open(KEY_FILE, "r", encoding="utf-8") as fh:
+            j = json.load(fh)
+        k, s = str(j.get("key") or "").strip(), str(j.get("secret") or "").strip()
+        return {"key": k, "secret": s} if k and s else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def _save_key(key):
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(KEY_FILE, "w", encoding="utf-8") as fh:
+            json.dump({"key": key["key"], "secret": key["secret"], "what": "Binance SPOT TESTNET key (play money)",
+                       "savedAt": int(time.time() * 1000)}, fh)
+        try:
+            os.chmod(KEY_FILE, 0o600)
+        except OSError:
+            pass
+        return True
+    except OSError as e:
+        print("  Could not remember the key (%s); it works for this window only." % e)
+        return False
+
+
 def check_key():
     global _status
     if not _key:
@@ -529,7 +559,7 @@ def _arg(name):
 
 
 def main():
-    global BASE, PORT, DATA_DIR, LOG_FILE, MAX_USDT, _key, _code
+    global BASE, PORT, DATA_DIR, LOG_FILE, KEY_FILE, MAX_USDT, _key, _code
     if _arg("--base"):                                   # tests only: a stand-in on this PC, never another exchange
         b = _arg("--base").rstrip("/")
         if not LOCAL_BASE.match(b):
@@ -539,6 +569,7 @@ def main():
     if _arg("--data"):
         DATA_DIR = _arg("--data")
         LOG_FILE = os.path.join(DATA_DIR, "binance-testnet-orders.jsonl")
+        KEY_FILE = os.path.join(DATA_DIR, "binance-testnet-key.json")
     if _arg("--port"):
         PORT = int(_arg("--port"))
     if _arg("--max-usdt"):
@@ -561,13 +592,30 @@ def main():
     if env_k and env_s and BASE != TEST_BASE:            # tests against the stand-in only
         _key = {"key": env_k.strip(), "secret": env_s.strip()}
     else:
-        try:
-            k = input("  Testnet API key: ").strip()
-            s = getpass.getpass("  Testnet secret (hidden as you type): ").strip()
-        except (EOFError, KeyboardInterrupt):
-            k = s = ""
-        if k and s:
-            _key = {"key": k, "secret": s}
+        # the remembered key (a stand-in test only uses one from its own --data folder)
+        can_keep = BASE == TEST_BASE or bool(_arg("--data"))
+        saved = _load_saved_key() if can_keep and "--new-key" not in sys.argv else None
+        if saved:
+            _key = saved
+            st = check_key()
+            if st.get("linked"):
+                print("  Using the testnet key remembered on this PC (%s)." % KEY_FILE)
+                print("  For a different key, start it as: START-BINANCE-TESTNET.bat --new-key")
+            else:
+                print("  The remembered testnet key did not work: %s" % st.get("message", ""))
+                print("  Type a new one (make it on testnet.binance.vision).")
+                print("")
+                _key = None
+        if not _key:
+            try:
+                k = input("  Testnet API key: ").strip()
+                s = getpass.getpass("  Testnet secret (hidden as you type, pasting works too): ").strip()
+            except (EOFError, KeyboardInterrupt):
+                k = s = ""
+            if k and s:
+                _key = {"key": k, "secret": s}
+                if check_key().get("linked") and can_keep and _save_key(_key):
+                    print("  Key accepted and remembered on this PC (%s): next time nothing needs typing." % KEY_FILE)
     st = check_key()
     _code = "%06d" % secrets.randbelow(1000000)
     print("")
@@ -579,7 +627,7 @@ def main():
     print("")
     print("  SESSION CODE:  %s   (type it into ASTRA's testnet ticket; it changes every start)" % _code)
     print("  Ceiling: %.2f USDT per order. Spot buys only, always with a stop and a target." % MAX_USDT)
-    print("  Close this window to stop. The key is forgotten when it closes.")
+    print("  Close this window to stop. The testnet key stays remembered for next time (--new-key to change it).")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
