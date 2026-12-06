@@ -114,7 +114,7 @@ const TmSettings = window.TmSettings = {
     clearInterval(this.timer); this.timer = setInterval(() => { if (this.host && this.host.isConnected && !this.host.hidden && this.host.offsetParent !== null && !document.hidden) this.paint(); }, 5000); },
   mark(id){ const nav = this.host.querySelector('.crNav'); if (!nav) return; let on = null; nav.querySelectorAll('[data-s]').forEach(x => { const m = x.dataset.s === 'go:' + id; x.classList.toggle('on', m); if (m) on = x; }); const bar = nav.querySelector('.crNavBar'); if (bar && on){ bar.style.transform = 'translateY(' + on.offsetTop + 'px)'; bar.style.height = on.offsetHeight + 'px'; } },
   NAV: [['crRun', 'Start & links', 'open MetaTrader, links, all at once'], ['crBots', 'Bots on / off', 'switch, pause, reset'], ['crLook', 'Look & motion', 'Classic look, panel, motion'], ['crTime', 'Time & clock', 'one clock for every page'], ['crConn', 'Connections', 'MetaTrader, prices, sync'], ['crBn', 'Binance', 'read-only key, balances'], ['crMap', 'Live map', 'which platform trades each bot'], ['crSafe', 'Safety', 'what the live desk is set to'], ['crStore', 'Storage', 'what is kept on this computer'], ['crKeys', 'Shortcuts', 'every key'], ['crMenu', 'Bot menu', 'pages in All bots']],
-  frame(){ return '<div class="crWrap"><aside class="crNav"><h2>Settings</h2><i class="crNavBar"></i>' + this.NAV.map((n, i) => '<button type="button" data-s="go:' + n[0] + '"' + (i ? '' : ' class="on"') + '><b>' + n[1] + '</b><small>' + n[2] + '</small></button>').join('') + '</aside>' +
+  frame(){ return '<div class="crWrap"><aside class="crNav"><h2>Settings</h2><div class="crNavFold"><button type="button" data-s="secall:fold" title="Fold every section to its title">Fold all</button><button type="button" data-s="secall:open" title="Open every section">Unfold all</button></div><i class="crNavBar"></i>' + this.NAV.map((n, i) => '<button type="button" data-s="go:' + n[0] + '"' + (i ? '' : ' class="on"') + '><b>' + n[1] + '</b><small>' + n[2] + '</small></button>').join('') + '</aside>' +
     '<main class="crMain">' +
       '<section class="crHero"><div class="crOrb"><canvas id="crOrbit"></canvas><div class="crOrbTip"></div><div class="crOrbKey"><span><i style="background:#3DDC97"></i>running</span><span><i style="background:#FFB648"></i>paused</span><span><i style="background:#FF6B7A"></i>locked</span><span><i style="background:#5D6C8A"></i>off</span><span><i class="ring"></i>armed live</span><em>drag to turn · click a bot</em></div></div>' +
         '<div class="crHeroSide"><h1>Control room</h1><p>Every bot, every link and every guard of the terminal in one place. Paper only: nothing here arms a bot for real money or sends an order.</p><div class="crHealth" id="crHealth"></div></div></section>' +
@@ -135,7 +135,7 @@ const TmSettings = window.TmSettings = {
   paint(full){ const h = this.host; if (!h) return;
     if (!this.ready()){ h.innerHTML = '<div class="crWrap"><div class="crNone">The bots have not started yet.</div></div>'; return; }
     const list = this.bots(), sig = list.map(f => f.id + f.state + Math.round(f.eq) + f.trades + f.open + f.live).join('|');
-    if (full || !h.querySelector('#crGrid')){ h.innerHTML = this.frame(); this._sig = ''; this.orbit(h.querySelector('#crOrbit'), list); this.reveal(); this.mark('crRun'); }
+    if (full || !h.querySelector('#crGrid')){ h.innerHTML = this.frame(); this._sig = ''; this.orbit(h.querySelector('#crOrbit'), list); this.arrange(); this.reveal(); this.mark(this.order()[0]); }
     this.paintHealth(list); this.paintRun(); this.paintConn(); this.paintBn(); this.paintMap(); this.paintSafe();
     if (sig === this._sig) return; this._sig = sig;
     const n = k => list.filter(f => f.state === k).length;
@@ -236,8 +236,37 @@ const TmSettings = window.TmSettings = {
     if (!off){ let a = null; try { a = typeof Live !== 'undefined' ? Live.armedEntry(id) : null; } catch(x){} if (a && !confirm('This bot is armed on the live desk (' + (a.mode === 'live' ? 'LIVE, real money' : 'shadow') + ').\n\nSwitching it off takes it out of every list, the live desk included. Its record is kept.\n\nSwitch it off?')){ input.checked = true; return; } }
     const done = Bots.setDisabled(id, !off) !== false; if (done && typeof toast === 'function') toast(off ? 'Switched on: the bot is back, exactly as it was.' : 'Switched off: the bot is out of every list. Its record is kept.', 'ok');
     this._offCache = {}; setTimeout(() => this.paint(true), off ? 0 : 260); },
+  /* ---------- sections: their order and which are folded (kept on this computer, like the other settings) ---------- */
+  SEC_KEY: 'astra_settings_order', FOLD_KEY: 'astra_settings_fold',
+  secRead(k){ try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch(e){ return []; } },
+  secWrite(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} },
+  order(){ const ids = this.NAV.map(n => n[0]), saved = this.secRead(this.SEC_KEY).filter(x => ids.includes(x)); return [...new Set(saved)].concat(ids.filter(x => !saved.includes(x))); },
+  folded(){ return new Set(this.secRead(this.FOLD_KEY)); },
+  /* put the sections and the menu on the left in the saved order, and give each section ▲ ▼ and a fold button */
+  arrange(){ const h = this.host, main = h && h.querySelector('.crMain'), nav = h && h.querySelector('.crNav'); if (!main) return;
+    const ord = this.order(), fold = this.folded();
+    ord.forEach((id, i) => { const s = main.querySelector(':scope > #' + id); if (!s) return; main.appendChild(s); const f = fold.has(id); s.classList.toggle('fold', f);
+      const head = s.querySelector(':scope > .crSecHead'); if (!head) return; const h3 = head.querySelector('h3'); if (h3){ h3.dataset.s = 'sec:fold:' + id; h3.title = f ? 'Unfold this section' : 'Fold this section'; }
+      let c = head.querySelector(':scope > .crSecCtl'); if (!c){ c = document.createElement('span'); c.className = 'crSecCtl'; head.appendChild(c); }
+      c.innerHTML = '<button type="button" data-s="sec:up:' + id + '" title="Move this section up"' + (i ? '' : ' disabled') + '>▲</button>' +
+        '<button type="button" data-s="sec:down:' + id + '" title="Move this section down"' + (i < ord.length - 1 ? '' : ' disabled') + '>▼</button>' +
+        '<button type="button" class="crFoldB" data-s="sec:fold:' + id + '" title="' + (f ? 'Unfold' : 'Fold') + ' this section" aria-expanded="' + !f + '">' + (f ? '▸' : '▾') + '</button>';
+      const b = nav && nav.querySelector(':scope > [data-s="go:' + id + '"]'); if (b){ nav.appendChild(b); b.classList.toggle('folded', f); } });
+    const on = nav && nav.querySelector(':scope > button.on'); if (on) this.mark(on.dataset.s.slice(3)); },
+  secAct(act, id){ const h = this.host, s = h && h.querySelector('#' + id); if (!s) return;
+    if (act === 'fold'){ const f = this.folded(); f.has(id) ? f.delete(id) : f.add(id); this.secWrite(this.FOLD_KEY, [...f]); this.arrange(); return; }
+    const ord = this.order(), i = ord.indexOf(id), j = act === 'up' ? i - 1 : i + 1; if (i < 0 || j < 0 || j >= ord.length) return;
+    [ord[i], ord[j]] = [ord[j], ord[i]];
+    /* slide the two sections into their new places instead of jumping */
+    const secs = ord.map(x => h.querySelector('#' + x)).filter(Boolean), before = new Map(secs.map(x => [x, x.getBoundingClientRect().top]));
+    this.secWrite(this.SEC_KEY, ord); this.arrange();
+    if (!this.calm()) secs.forEach(x => { const d = before.get(x) - x.getBoundingClientRect().top; if (!d) return; x.style.transition = 'none'; x.style.transform = 'translateY(' + d + 'px)'; x.getBoundingClientRect(); x.style.transition = 'transform .45s cubic-bezier(.2,.9,.25,1)'; x.style.transform = ''; setTimeout(() => { x.style.transition = ''; }, 500); });
+    const top = s.getBoundingClientRect().top - h.getBoundingClientRect().top; if (top < 0 || top > h.clientHeight - 80) this.scrollTo(h, s);
+    const b = s.querySelector('[data-s="sec:' + act + ':' + id + '"]'); if (b && !b.disabled) b.focus({ preventScroll: true }); },
   click(e){ const b = e.target.closest('[data-s]'); if (!b || !this.host.contains(b) || b.matches('input')) return; const i = b.dataset.s.indexOf(':'), k = b.dataset.s.slice(0, i), v = b.dataset.s.slice(i + 1), redraw = () => { this._offCache = {}; this.paint(true); };
-    if (k === 'go'){ this.scrollTo(this.host, this.host.querySelector('#' + v)); this.mark(v); }
+    if (k === 'go'){ if (this.folded().has(v)) this.secAct('fold', v); this.scrollTo(this.host, this.host.querySelector('#' + v)); this.mark(v); }
+    else if (k === 'sec'){ const j = v.indexOf(':'); this.secAct(v.slice(0, j), v.slice(j + 1)); }
+    else if (k === 'secall'){ this.secWrite(this.FOLD_KEY, v === 'fold' ? this.NAV.map(n => n[0]) : []); this.arrange(); if (v === 'fold') this.host.scrollTop = 0; }
     else if (k === 'filter'){ this.filter = v; this._sig = ''; this.paint(); this.host.querySelectorAll('.crTile').forEach(t => t.classList.toggle('on', t.dataset.s === 'filter:' + v)); }
     else if (k === 'offfold'){ this.offOpen = !this.offOpen; this._sig = ''; this.paint(); }
     else if (k === 'open'){ if (!Bots.disabled(v) && typeof Face !== 'undefined') Face.studio(v); }
