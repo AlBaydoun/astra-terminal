@@ -2855,6 +2855,19 @@ html[data-face="tm"] .lmForce .lmArm { background: #c2304a !important; color: #f
 .lrMsg { margin-top: 12px; padding: 10px 14px; border-radius: 12px; font-size: 12.5px; } .lrMsg.ok { background: rgba(61,220,151,.08); color: #9FF3CC; border: 1px solid rgba(61,220,151,.25); } .lrMsg.am { background: rgba(255,182,72,.08); color: #FFD9A0; border: 1px solid rgba(255,182,72,.3); }
 .lrNote { margin-top: 12px; color: #7C8BA8; font-size: 12px; line-height: 1.55; } .lrNote b { color: #C9D6EE; } .lrNote.am { color: #FFD9A0; }
 
+/* Start & links as cards: a grid that fits as many as the width allows */
+.lrList { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 12px; }
+.lrList > .lrGroup, .lrList > .lrReal { grid-column: 1 / -1; }
+.lrReal { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 12px; } .lrReal > .lrGroup { grid-column: 1 / -1; }
+.lrRow { display: grid; grid-template-columns: auto auto 1fr; grid-template-areas: "dot step badge" "name name name" "act act act"; align-items: center; align-content: start; gap: 10px 9px; padding: 14px 14px 13px; min-height: 132px; border-radius: 16px; }
+.lrRow > .lrDot { grid-area: dot; width: 10px; height: 10px; margin-left: 2px; } .lrRow > .lrStep { grid-area: step; width: 22px; } .lrRow > .lrName { grid-area: name; align-self: start; }
+.lrRow > .lrOn { grid-area: badge; justify-self: end; }
+.lrRow > .crBtn { grid-area: act; justify-self: stretch; justify-content: center; align-self: end; }
+.lrRow:not(.up) > .crBtn { grid-row: 1; grid-column: 3; justify-self: end; }
+.lrRow.lrAstra > .crBtn { grid-area: act; justify-self: stretch; }
+.lrRow > .lrName b { font-size: 13.5px; line-height: 1.3; } .lrRow > .lrName small { line-height: 1.45; }
+.lrRow:hover { transform: translateY(-2px) rotateX(4deg); } .lrRow.up:hover { transform: translateY(-4px) rotateX(5deg); }
+
 /* the dock on shorter windows: tighter buttons, and room at the bottom so the Back button never covers the last one */
 html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @media (max-height: 940px) { #tmDock button { min-height: 44px; gap: 2px; padding: 4px 2px; } #tmDock button svg { width: 19px; height: 19px; } #tmDock .tmLogo { width: 40px; height: 40px; margin-bottom: 4px; } }
