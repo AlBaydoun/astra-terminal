@@ -2829,6 +2829,9 @@ html[data-face="tm"] .lmForce .lmArm { background: #c2304a !important; color: #f
 .lrChip.on { color: #EFFFF6; border-color: rgba(140,255,200,.5); background: linear-gradient(180deg, rgba(150,255,205,.2), rgba(61,220,151,.1)); box-shadow: 0 0 14px -2px rgba(61,220,151,.4); }
 .lrChip.on i { border-color: #3DDC97; background: #3DDC97 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.2 2.2 4.8-5' fill='none' stroke='%23062A1A' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/11px no-repeat; }
 .lrChip:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 2px; }
+.lrGroup { display: flex; align-items: baseline; gap: 10px; padding: 2px 4px 0; } .lrGroup span { font: 700 11px Inter, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #7C8BA8; } .lrGroup small { font-size: 11px; color: #4E5C78; }
+.lrGroup.real span { color: #FF9BA5; } .lrGroup.real small { color: #8A5A62; }
+.lrReal { display: grid; gap: 9px; margin-top: 8px; padding: 12px; border-radius: 16px; border: 1px solid rgba(255,107,122,.28); background: linear-gradient(180deg, rgba(255,107,122,.07), rgba(255,150,90,.03)); box-shadow: inset 0 1px 0 rgba(255,200,180,.06); }
 /* a running program: the whole row lifts and glows light green; a REAL-money one glows molten gold-red */
 .lrRow.up { transform: translateY(-2px); border-color: rgba(140,255,200,.5); background: linear-gradient(180deg, rgba(170,255,215,.36) 0%, rgba(90,235,170,.22) 45%, rgba(30,110,75,.34) 100%); box-shadow: inset 0 1px 0 rgba(220,255,236,.45), inset 0 -2px 0 rgba(0,0,0,.25), 0 5px 0 -1px rgba(24,98,66,.8), 0 10px 26px -4px rgba(61,220,151,.42), 0 0 0 1px rgba(61,220,151,.12); }
 .lrRow.up:hover { transform: translateY(-3px) rotateX(4deg); }

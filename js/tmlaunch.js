@@ -87,24 +87,29 @@ const Launch = {
     if (s.missing) return '<div class="lrNote am">Restart ASTRA once to switch this panel on: its server was started before this part was added. Until then the desktop icons do the same.</div>' + again;
     if (s.down) return '<div class="lrNote am">ASTRA’s server did not answer, so nothing can be opened from here. The desktop icons still work.</div>' + again;
     if (!s.usable) return '<div class="lrNote">Programs open from here only when ASTRA runs on this Windows PC. Use the desktop icons.</div>';
-    const paper = [s.mt5, s.bridge === 'paper' || s.bridge === 'live', s.bnRead, s.bnTest].filter(Boolean).length, real = [s.mt5, s.bridge === 'live', s.bnRead, s.bnLive].filter(Boolean).length;
-    const ready = (n, what, cls) => '<div class="lrCount ' + cls + (n === 4 ? ' full' : '') + '"><b>' + n + '<small>/4</small></b><span>' + what + (n === 4 ? ' · ready' : '') + '</span></div>';
+    const paper = [s.mt5, s.bridge === 'paper' || s.bridge === 'live', s.bnRead, s.bnTest].filter(Boolean).length, real = [s.bridge === 'live', s.bnLive].filter(Boolean).length, shared = s.mt5 && s.bnRead;
+    /* paper: the four programs paper trading uses. Real money: only its own two links; "ready" also needs MetaTrader 5 and the Binance account link, which both share */
+    const ready = (n, of, what, cls, full, note, tip) => '<div class="lrCount ' + cls + (full ? ' full' : '') + '" title="' + tip + '"><b>' + n + '<small>/' + of + '</small></b><span>' + what + (full ? ' · ready' : note ? ' · ' + note : '') + '</span></div>';
     const bridge = { off: 'not running', starting: 'window open, not answering yet', paper: 'running · read-only', live: 'running · REAL money (trading on)' }[s.bridge] || '';
     let h = '<div class="lrTop">' +
       '<div class="lrAll"><b>Start everything</b><small>Opens what is missing, in order, and skips what already runs. A window lists each step.</small>' +
         '<div class="lrAllBtns">' + btn('allPaper', 'Start all · paper', 'go') + btn('allReal', 'Start all · REAL money', 'dn') + '</div></div>' +
-      ready(paper, 'paper', 'pp') + ready(real, 'real money', 'rm') + '</div>';
-    h += '<div class="lrList">' + this.ROWS.map(r => { const up = !!r[4](s), real = r[5];
+      ready(paper, 4, 'paper', 'pp', paper === 4, '', 'Counts MetaTrader 5, the MetaTrader link (paper), the Binance account link and the Binance testnet link') +
+      ready(real, 2, 'real money', 'rm', real === 2 && shared, real === 2 && !shared ? 'needs ' + (!s.mt5 ? 'MetaTrader 5' : 'the account link') : '', 'Counts the two real-money links: MetaTrader link (REAL money) and Binance link (REAL money). Ready also needs MetaTrader 5 and the Binance account link running') + '</div>';
+    const row = r => { const up = !!r[4](s), real = r[5];
       let sub = r[3];
       if (r[0] === 'bridge' || r[0] === 'bridgeLive') sub += ' · <em>' + bridge + '</em>';
       if (r[0] === 'mt5' && !s.mt5Installed) sub = 'not found where ASTRA expects it: open it yourself';
       const starting = (r[0] === 'bridge' || r[0] === 'bridgeLive') && s.bridge === 'starting';
       return '<div class="lrRow' + (up ? ' up' : '') + (real ? ' real' : '') + (starting ? ' wait' : '') + '"><i class="lrDot"></i><span class="lrStep">' + r[1] + '</span>' +
         '<div class="lrName"><b>' + r[2] + '</b><small>' + sub + '</small></div>' +
-        (up ? '<span class="lrOn">' + (real ? 'LIVE · real money' : 'running') + '</span>' : btn(r[0], 'Open', real ? 'am' : '')) + '</div>'; }).join('') +
+        (up ? '<span class="lrOn">' + (real ? 'LIVE · real money' : 'running') + '</span>' : btn(r[0], 'Open', real ? 'am' : '')) + '</div>'; };
+    /* paper and read-only links first, then the real-money ones together in their own frame */
+    h += '<div class="lrList"><div class="lrGroup"><span>Paper &amp; reading</span><small>the numbers match the desktop icons</small></div>' + this.ROWS.filter(r => !r[5]).map(row).join('') +
       '<div class="lrRow up lrAstra"><i class="lrDot"></i><span class="lrStep">6</span><div class="lrName"><b>ASTRA Terminal</b><small>' +
         (this.canRestart() ? 'this program · Restart closes and reopens it; the bots pause for those few seconds' : 'this program · it can be restarted from here in the desktop app') + '</small></div>' +
-        '<span class="lrOn">running</span>' + (this.canRestart() ? btn('restart', 'Restart', '') : '') + '</div></div>';
+        '<span class="lrOn">running</span>' + (this.canRestart() ? btn('restart', 'Restart', '') : '') + '</div>' +
+      '<div class="lrReal"><div class="lrGroup real"><span>Real money</span><small>each opens only when you press it, twice</small></div>' + this.ROWS.filter(r => r[5]).map(row).join('') + '</div></div>';
     if (this.auto && Array.isArray(this.auto.ids)){ const on = new Set(this.auto.on || []), nm = { bridge: 'MetaTrader link · paper', bnRead: 'Binance account link', bnTest: 'Binance testnet link' };
       h += '<div class="lrAuto"><div><b>When ASTRA opens</b><small>The lit ones open by themselves, each in its own window; what already runs is skipped. Real-money links never open by themselves.</small></div><div class="lrAutoBtns">' +
         this.auto.ids.map(id => '<button type="button" class="lrChip' + (on.has(id) ? ' on' : '') + '" data-lnauto="' + id + '" aria-pressed="' + on.has(id) + '" title="' + (on.has(id) ? 'Press so it no longer opens by itself' : 'Press so it opens by itself when ASTRA starts') + '"><i></i>' + (nm[id] || id) + '</button>').join('') + '</div></div>'; }
