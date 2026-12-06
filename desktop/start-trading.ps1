@@ -1,0 +1,95 @@
+# ASTRA - start everything for trading, in order, skipping what is already running.
+#   -Mode paper : 1 MetaTrader 5, 2 MetaTrader link (read-only), 3 Binance account link,
+#                 4 Binance testnet link (play money), 6 ASTRA
+#   -Mode real  : 1 MetaTrader 5, 2 MetaTrader link LIVE (you type LIVE in its red window),
+#                 3 Binance account link, 5 Binance LIVE link (you type its key), 6 ASTRA
+# It only OPENS windows. It never arms a bot, places an order or types a code for you: every
+# real-money gate (typing LIVE, the Binance live key, the session codes in ASTRA) stays yours.
+param([ValidateSet('paper', 'real')][string]$Mode = 'paper', [switch]$DryRun)   # -DryRun: only say what it would open
+
+$ErrorActionPreference = 'Continue'
+$Root = Split-Path -Parent $PSScriptRoot
+$MT5 = 'C:\Program Files\JustMarkets MetaTrader 5\terminal64.exe'
+
+function Say([string]$t, [string]$c = 'Gray') { Write-Host ('  ' + $t) -ForegroundColor $c }
+function PortUp([int]$p) {
+  $c = New-Object System.Net.Sockets.TcpClient
+  try { $a = $c.BeginConnect('127.0.0.1', $p, $null, $null); return ($a.AsyncWaitHandle.WaitOne(400) -and $c.Connected) } catch { return $false } finally { $c.Close() }
+}
+function Mt5Health() { try { return Invoke-RestMethod -TimeoutSec 4 -Uri 'http://127.0.0.1:8644/health' } catch { return $null } }
+function Open([string]$bat) { if ($DryRun) { Say ('   (dry run: would open ' + $bat + ')') DarkGray; return }; Start-Process -FilePath (Join-Path $Root $bat) -WorkingDirectory $Root | Out-Null }
+function WaitFor([scriptblock]$ok, [int]$sec, [string]$what) {
+  if ($DryRun) { Say ('   (dry run: would wait for ' + $what + ')') DarkGray; return $true }
+  for ($i = 0; $i -lt $sec; $i++) { if (& $ok) { return $true }; if ($i % 10 -eq 0) { Say ('... waiting for ' + $what) DarkGray }; Start-Sleep -Seconds 1 }
+  return $false
+}
+
+$Host.UI.RawUI.WindowTitle = 'ASTRA - start everything (' + $(if ($Mode -eq 'real') { 'REAL MONEY' } else { 'paper' }) + ')'
+Write-Host ''
+if ($Mode -eq 'real') { Say 'ASTRA - START EVERYTHING FOR REAL-MONEY TRADING' Red } else { Say 'ASTRA - START EVERYTHING FOR PAPER TRADING' Cyan }
+Say '=================================================' DarkGray
+Write-Host ''
+
+# 1  MetaTrader 5 (JustMarkets)
+$term = Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*JustMarkets MetaTrader 5*' }
+if ($term) { Say '1  MetaTrader 5 ............ already open' Green }
+elseif (Test-Path $MT5) { Say '1  MetaTrader 5 ............ opening' Yellow; if (-not $DryRun) { Start-Process -FilePath $MT5 -WorkingDirectory (Split-Path $MT5) | Out-Null; Start-Sleep -Seconds 8 } }
+else { Say ('1  MetaTrader 5 ............ NOT FOUND at ' + $MT5 + ' - open it yourself') Red }
+
+# 2  the MetaTrader link (read-only for paper, the LIVE one for real money)
+$h = Mt5Health
+if ($Mode -eq 'paper') {
+  if ($h) { Say ('2  MetaTrader link .......... already running' + $(if ($h.trading) { ' (the LIVE one - paper works with it too)' } else { '' })) Green }
+  elseif (PortUp 8644) { Say '2  MetaTrader link .......... its window is open but not answering yet' Yellow }
+  else { Say '2  MetaTrader link .......... opening (read-only, cannot trade)' Yellow; Open 'START-MT5-Bridge.bat' }
+} else {
+  if ($h -and $h.trading) { Say '2  MetaTrader link LIVE ..... already running with trading ON' Green }
+  else {
+    if ($h -or (PortUp 8644)) {
+      Say '2  The READ-ONLY MetaTrader link is running. The LIVE link takes its place,' Yellow
+      Say '   so the read-only one has to close first (window "ASTRA - MT5 Bridge").' Yellow
+      $k = if ($DryRun) { 'n' } else { Read-Host '   Close the read-only link now? Type Y and press Enter (anything else: I will close it myself)' }
+      if ($k -match '^[Yy]') {
+        Get-CimInstance Win32_Process -Filter "Name='python.exe' or Name='py.exe'" | Where-Object { $_.CommandLine -match 'astra_mt5\.py' -and $_.CommandLine -notmatch 'enable-trading' } |
+          ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+      }
+      if (-not (WaitFor { -not (PortUp 8644) } 120 'the read-only link to close')) { Say '   It is still open. Close it, then run this again.' Red; Read-Host '   Press Enter to finish'; exit 1 }
+    }
+    Say '2  MetaTrader link LIVE ..... opening: TYPE  LIVE  IN THE RED WINDOW' Red
+    Open 'START-LIVE-TRADING.bat'
+  }
+}
+
+# 3  Binance account link (read-only: balances, orders, fills)
+if (PortUp 8645) { Say '3  Binance account link .... already running' Green } else { Say '3  Binance account link .... opening (read-only)' Yellow; Open 'START-BINANCE-LINK.bat' }
+
+if ($Mode -eq 'paper') {
+  # 4  Binance testnet (play money)
+  if (PortUp 8646) { Say '4  Binance testnet link .... already running' Green } else { Say '4  Binance testnet link .... opening (play money; it remembers its key)' Yellow; Open 'START-BINANCE-TESTNET.bat' }
+} else {
+  # 5  Binance LIVE (real money)
+  if (PortUp 8647) { Say '5  Binance LIVE link ....... already running' Green } else { Say '5  Binance LIVE link ....... opening: TYPE YOUR BINANCE TRADING KEY IN ITS WINDOW' Red; Open 'START-BINANCE-LIVE.bat' }
+}
+
+# wait for the MetaTrader link so ASTRA finds it at once
+$okLink = WaitFor { $x = Mt5Health; $x -and ($Mode -eq 'paper' -or $x.trading) } $(if ($Mode -eq 'real') { 180 } else { 60 }) $(if ($Mode -eq 'real') { 'the LIVE MetaTrader link (type LIVE in the red window)' } else { 'the MetaTrader link' })
+if (-not $okLink) { Say '   The MetaTrader link is not answering yet; ASTRA will connect when it does.' Yellow }
+
+# 6  ASTRA
+$astra = Get-CimInstance Win32_Process -Filter "Name='electron.exe'" | Where-Object { $_.CommandLine -match 'TRADINGVIEW\\node_modules\\electron\\dist\\electron\.exe"\s+\.\s*$' }
+if ($astra) { Say ('6  ASTRA ................... already open' + $(if (@($astra).Count -gt 1) { ' - ' + @($astra).Count + ' COPIES: close the extra window(s)' } else { '' })) $(if (@($astra).Count -gt 1) { 'Red' } else { 'Green' }) }
+else { Say '6  ASTRA ................... opening' Yellow; if (-not $DryRun) { Start-Process -FilePath (Join-Path $Root 'START-ASTRA-DESKTOP.bat') -WorkingDirectory $Root -WindowStyle Minimized | Out-Null } }
+
+Write-Host ''
+if ($Mode -eq 'real') {
+  Say 'Still yours to do in ASTRA (Settings -> Binance):' Red
+  Say '  - type the six-digit SESSION CODE shown in the Binance LIVE window into the Binance live ticket' Red
+  Say '  - arm the bots you want in LIVE, as always' Red
+} else {
+  Say 'For the Binance testnet copy: type the testnet window''s six-digit SESSION CODE into ASTRA' Cyan
+  Say '(Settings -> Binance -> testnet ticket).' Cyan
+}
+Write-Host ''
+if ($DryRun) { exit 0 }
+Say 'Done. This window closes by itself in 30 seconds.' DarkGray
+Start-Sleep -Seconds 30
