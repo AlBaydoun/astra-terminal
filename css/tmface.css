@@ -2990,7 +2990,7 @@ html.cpNoTicker #tickerStrip { display: none !important; }
 .tmeSeg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: rgba(126,156,224,.08); } .tmeSeg .tmeBtn { height: 22px; padding: 0 7px; border-color: transparent; background: transparent; font-family: 'JetBrains Mono', ui-monospace, monospace; }
 .tmeBtn { height: 26px; padding: 0 9px; border-radius: 7px; border: 1px solid rgba(126,156,224,.25); background: #0E1626; color: #C9D6EE; font: 600 11.5px Inter, sans-serif; cursor: pointer; white-space: nowrap; }
 .tmeBtn:hover { border-color: rgba(79,216,247,.7); color: #fff; } .tmeBtn.on { border-color: #4FD8F7; color: #04121A; background: #4FD8F7; } .tmeBtn.pri { min-width: 34px; } .tmeBtn.dead { opacity: .35; cursor: not-allowed; }
-.tmeFilm { position: relative; height: 74px; border-radius: 8px; background: linear-gradient(180deg, rgba(126,156,224,.07), rgba(126,156,224,.02)); border: 1px solid rgba(126,156,224,.12); overflow: hidden; }
+.tmeFilm { position: relative; height: var(--tmeFilmH, 74px); border-radius: 8px; background: linear-gradient(180deg, rgba(126,156,224,.07), rgba(126,156,224,.02)); border: 1px solid rgba(126,156,224,.12); overflow: hidden; }
 .tmeFilm canvas { display: block; width: 100%; height: 100%; cursor: ew-resize; touch-action: none; }
 .tmeMsg { display: grid; place-items: center; height: 100%; padding: 0 16px; text-align: center; color: #8696B4; font-size: 12px; }
 .tmeRead { display: flex; flex-wrap: wrap; gap: 5px; min-height: 22px; }
@@ -3000,10 +3000,18 @@ html.cpNoTicker #tickerStrip { display: none !important; }
 /* the track on Charts: a window of its own under the chart (or above it), so it never lies on the candles; or floating, dragged by its title */
 #tmeCh { flex: none; position: relative; z-index: 3; margin: 4px 0 0; border-radius: 10px; }
 #tmeCh[data-place="above"] { margin: 0 0 4px; }
-#tmeCh:not([data-place="float"]) { padding: 6px 10px 7px; gap: 5px; } #tmeCh:not([data-place="float"]) .tmeFilm { height: 58px; } #tmeCh:not([data-place="float"]) .tmeTip { display: none; }
+#tmeCh:not([data-place="float"]) { padding: 6px 10px 7px; gap: 5px; } #tmeCh:not([data-place="float"]) .tmeFilm { height: var(--tmeFilmH, 58px); } #tmeCh:not([data-place="float"]) .tmeTip { display: none; }
 #tmeCh[data-place="float"] { position: absolute; z-index: 40; margin: 0; width: min(680px, calc(100% - 84px)); backdrop-filter: blur(6px); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
 #tmeCh[data-place="float"] .tmeHead { cursor: grab; } #tmeCh.drag { opacity: .93; } #tmeCh.drag .tmeHead { cursor: grabbing; }
 .tmeSpot { min-width: 28px; padding: 0 6px; color: #8FA3C8; }
+/* the edge that makes the candles of the track taller: on top when the track sits under the chart or over the Replay, at the bottom otherwise */
+.tmeTrack { position: relative; }
+.tmeGrip { position: absolute; left: 0; right: 0; height: 12px; z-index: 2; cursor: ns-resize; touch-action: none; outline: none; }
+.tmeGrip.top { top: -6px; } .tmeGrip.bot { bottom: -6px; }
+.tmeGrip::after { content: ''; position: absolute; left: 50%; top: 4px; width: 54px; height: 4px; margin-left: -27px; border-radius: 3px; background: rgba(126,156,224,.38); transition: background .15s, width .15s, margin .15s; }
+.tmeGrip:hover::after, .tmeGrip:focus-visible::after, .tmeTrack.sizing .tmeGrip::after { width: 90px; margin-left: -45px; background: #4FD8F7; }
+.tmeTrack.sizing, .tmeTrack.sizing * { cursor: ns-resize !important; user-select: none; }
+#tmeCh[data-place="below"] .tmeGrip.bot, #tmeCh:not([data-place="below"]) .tmeGrip.top, #tmeRp .tmeGrip.bot { display: none; }
 /* Time machine and Signals, in sight on the chart itself */
 #tmeBar { position: absolute; top: 6px; right: 112px; z-index: 6; display: none; gap: 4px; }
 html[data-face="tm"] #tmeBar { display: inline-flex; }

@@ -100,13 +100,26 @@ const TimeMachine = window.TimeMachine = {
         '<button type="button" class="tmeBtn room" data-tme="room" title="Open this candle as a full chart of its own: smaller candles, drawing tools, a trade test and the signals through it (Enter)">⤢ Open this candle</button>' +
         '<button type="button" class="tmeBtn" data-tme="prev" title="The candle before">◀ candle</button><button type="button" class="tmeBtn pri' + (st.playing ? ' on' : '') + '" data-tme="play" title="Play the inside of this candle (space)">' + (st.playing ? '❚❚' : '▶') + '</button><button type="button" class="tmeBtn" data-tme="next" title="The candle after">candle ▶</button>' +
         '<button type="button" class="tmeBtn' + (st.j == null ? ' on' : '') + '" data-tme="whole" title="The candle as it closed">Whole candle</button>' + (kind === 'ch' ? this.spotBtn() : '') + '<button type="button" class="tmeBtn" data-tme="close" title="Close the time machine">✕</button></div>' +
+      '<div class="tmeGrip top" data-tmegrip="-1" tabindex="0" role="separator" aria-orientation="horizontal" aria-label="Height of the candles: drag up or down, or use the arrow keys" title="Drag up or down to make the candles bigger or smaller · double-click: big or back to the usual size"></div>' +
+      '<div class="tmeGrip bot" data-tmegrip="1" tabindex="0" role="separator" aria-orientation="horizontal" aria-label="Height of the candles: drag up or down, or use the arrow keys" title="Drag up or down to make the candles bigger or smaller · double-click: big or back to the usual size"></div>' +
       '<div class="tmeFilm">' + (st.loading ? '<div class="tmeMsg">Reading the candles inside it…</div>' : st.err ? '<div class="tmeMsg">' + this.esc(st.err) + '</div>' : '<canvas></canvas>') + '</div>' +
       '<div class="tmeRead" data-tmeread></div>' +
       '<div class="tmeTip" title="Press ▶ or drag the blue playhead to watch this candle form. ← → move one step. Open this candle (Enter) turns it into a full chart with tools. The signals panel on the right follows the playhead.">▶ or drag the blue line to watch it form · ← → one step · <b>⤢ Open this candle</b> (Enter): a full chart with tools · the signals panel follows</div>';
-    this.bindTrack(box, kind); this.film(box, kind); this.paintRead(box, kind); },
+    this.filmApply(box, kind); this.bindTrack(box, kind); this.film(box, kind); this.paintRead(box, kind); },
+  /* ---------- how tall the candles of the track are: dragged at its edge, kept per place (Charts, Replay) ---------- */
+  HKEY: 'astra_tme_film', BIG: 240,
+  filmH(kind){ if (!this._fh){ let o = {}; try { o = JSON.parse(localStorage.getItem(this.HKEY) || '{}') || {}; } catch(e){} this._fh = o && typeof o === 'object' ? o : {}; } const h = this._fh[kind]; return typeof h === 'number' && h >= 40 ? h : null; },
+  filmApply(box, kind){ const h = this.filmH(kind); if (h) box.style.setProperty('--tmeFilmH', h + 'px'); else box.style.removeProperty('--tmeFilmH'); },
+  filmMax(kind, box, h0){ const bh = box.getBoundingClientRect().height, rest = bh - h0; let room;
+    if (kind === 'ch'){ const mw = this.$('mainWrap'), H = mw ? mw.getBoundingClientRect().height : 400; const ca = this.$('chartArea'), keep = Math.max(150, ca ? ca.clientHeight * 0.4 : 0); room = box.dataset.place === 'float' ? H - rest - 12 : h0 + H - keep; }   /* the chart keeps 150px, and never less than the 40% it holds on to */
+    else { const cb = box.parentElement, H = cb ? cb.getBoundingClientRect().height : 400; room = H * 0.8 - rest; }
+    return Math.max(60, Math.min(640, Math.round(room))); },
+  filmSet(kind, box, h, max){ this.filmH(kind); if (h == null) delete this._fh[kind]; else this._fh[kind] = Math.round(Math.max(40, Math.min(max || 640, h)));
+    this.filmApply(box, kind); cancelAnimationFrame(this._fhA); this._fhA = requestAnimationFrame(() => { this.film(box, kind); if (kind === 'ch'){ if (box.dataset.place === 'float') this.floatAt(box); else this.chFit(); } }); },
+  filmSave(){ try { localStorage.setItem(this.HKEY, JSON.stringify(this._fh || {})); } catch(e){} },
   film(box, kind){ const st = this.st(kind), cv = box.querySelector('.tmeFilm canvas'); if (!st || !cv || !st.subs || !st.subs.length) return;
     const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (W < 40) return; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-    const B = st.subs, n = B.length, L = 10, R = W - 10, slot = (R - L) / n, top = 14, bot = H - 16, hi = Math.max(st.full.h, ...B.map(b => b.h)), lo = Math.min(st.full.l, ...B.map(b => b.l)), Y = p => top + 3 + (hi - p) / ((hi - lo) || 1) * (bot - top - 6), j = st.j == null ? n - 1 : st.j, bw = Math.max(1, Math.min(9, slot * 0.62));
+    const B = st.subs, n = B.length, L = 10, R = W - 10, slot = (R - L) / n, top = 14, bot = H - 16, hi = Math.max(st.full.h, ...B.map(b => b.h)), lo = Math.min(st.full.l, ...B.map(b => b.l)), Y = p => top + 3 + (hi - p) / ((hi - lo) || 1) * (bot - top - 6), j = st.j == null ? n - 1 : st.j, bw = Math.max(1, Math.min(slot * 0.62, Math.max(9, H * 0.2)));
     /* the ruler: a tick on every step, a longer one with the time every so often */
     const every = Math.max(1, Math.ceil(56 / slot)); c.font = '10px JetBrains Mono, monospace'; c.textBaseline = 'top'; c.textAlign = 'center';
     for (let k = 0; k <= n; k++){ const x = Math.round(L + k * slot) + 0.5, big = k % every === 0; c.strokeStyle = big ? 'rgba(126,156,224,.45)' : 'rgba(126,156,224,.18)'; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, big ? 7 : 4); c.stroke();
@@ -114,8 +127,8 @@ const TimeMachine = window.TimeMachine = {
     /* the open of the candle */
     { const y = Math.round(Y(st.O)) + 0.5; c.strokeStyle = 'rgba(79,216,247,.28)'; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(L, y); c.lineTo(R, y); c.stroke(); c.setLineDash([]); }
     /* the steps: played ones bright, the ones still to come faint */
-    for (let k = 0; k < n; k++){ const b = B[k], x = L + (k + 0.5) * slot, up = b.c >= b.o; c.globalAlpha = k <= j ? 1 : 0.16; c.strokeStyle = '#5C6F92'; c.beginPath(); c.moveTo(Math.round(x) + 0.5, Y(b.h)); c.lineTo(Math.round(x) + 0.5, Y(b.l)); c.stroke(); c.fillStyle = up ? '#3DDC97' : '#FF6B7A'; const yo = Y(b.o), yc = Y(b.c); c.fillRect(x - bw / 2, Math.min(yo, yc), bw, Math.max(1, Math.abs(yc - yo))); }
-    c.globalAlpha = 1;
+    for (let k = 0; k < n; k++){ const b = B[k], x = L + (k + 0.5) * slot, up = b.c >= b.o; c.globalAlpha = k <= j ? 1 : 0.16; c.strokeStyle = '#5C6F92'; c.lineWidth = bw > 16 ? 2 : 1; c.beginPath(); c.moveTo(Math.round(x) + 0.5, Y(b.h)); c.lineTo(Math.round(x) + 0.5, Y(b.l)); c.stroke(); c.fillStyle = up ? '#3DDC97' : '#FF6B7A'; const yo = Y(b.o), yc = Y(b.c); c.fillRect(x - bw / 2, Math.min(yo, yc), bw, Math.max(1, Math.abs(yc - yo))); }
+    c.globalAlpha = 1; c.lineWidth = 1;
     if (st.j != null){ c.fillStyle = 'rgba(79,216,247,.06)'; c.fillRect(L, top, (j + 1) * slot, bot - top); }
     /* the playhead */
     const x = Math.round(L + (j + 1) * slot) + 0.5; c.strokeStyle = '#4FD8F7'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, 8); c.lineTo(x, H - 14); c.stroke(); c.lineWidth = 1;
@@ -124,6 +137,14 @@ const TimeMachine = window.TimeMachine = {
   paintRead(box, kind){ const el = box.querySelector('[data-tmeread]'), st = this.st(kind); if (!el || !st) return; const g = kind === 'rp' ? this.rpP() : this.chP(); if (!g) { el.innerHTML = ''; return; }
     el.innerHTML = this.readHtml(st, g.P, g.i); clearTimeout(this['_sT' + kind]); this['_sT' + kind] = setTimeout(() => { const s2 = el.querySelector('[data-tmesig]'); if (!s2 || !el.isConnected) return; let list = null; if (kind === 'ch'){ const D = this.sigData(); list = D && this.ch ? D.at.get(this.ch.idx) || [] : null; } else { const g2 = this.rpP(); if (g2) list = this.sigsAt(g2.P, g2.i); } if (list) s2.innerHTML = this.sigHtml(list); }, 320); },
   bindTrack(box, kind){ if (box._tmeB) return; box._tmeB = true; box.tabIndex = 0;
+    /* the edge: drag it to make the candles taller or shorter */
+    box.addEventListener('pointerdown', e => { const g = e.target.closest('[data-tmegrip]'), f = box.querySelector('.tmeFilm'); if (!g || !f || e.button !== 0) return; e.preventDefault(); e.stopPropagation();
+      const dir = +g.dataset.tmegrip, h0 = f.getBoundingClientRect().height, y0 = e.clientY, max = this.filmMax(kind, box, h0); box.classList.add('sizing'); g.focus({ preventScroll: true });
+      const mv = ev => this.filmSet(kind, box, h0 + dir * (ev.clientY - y0), max), up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); box.classList.remove('sizing'); this.filmSave(); };
+      window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); });
+    box.addEventListener('dblclick', e => { if (!e.target.closest('[data-tmegrip]')) return; e.preventDefault(); e.stopPropagation(); const f = box.querySelector('.tmeFilm'); if (!f) return; const h0 = f.getBoundingClientRect().height, max = this.filmMax(kind, box, h0); this.filmSet(kind, box, h0 < this.BIG - 20 ? Math.min(this.BIG, max) : null, max); this.filmSave(); });
+    box.addEventListener('keydown', e => { const g = e.target.closest && e.target.closest('[data-tmegrip]'); if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return; e.preventDefault(); e.stopImmediatePropagation(); const f = box.querySelector('.tmeFilm'); if (!f) return;
+      const h0 = f.getBoundingClientRect().height, max = this.filmMax(kind, box, h0); this.filmSet(kind, box, h0 + (e.key === 'ArrowDown' ? 1 : -1) * +g.dataset.tmegrip * (e.shiftKey ? 48 : 12), max); this.filmSave(); });
     box.addEventListener('click', e => { const b = e.target.closest('[data-tme]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const v = b.dataset.tme, st = this.st(kind);
       if (v === 'close') return kind === 'rp' ? this.rpClose() : this.chClose(true);
       if (v === 'place') return this.spotNext();
