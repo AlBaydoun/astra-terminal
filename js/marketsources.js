@@ -34,6 +34,14 @@ const MarketSources = {
     return out;
   },
   list(){ return [...this.brokerList(), ...(this.binanceOn() ? STORE.universe : [])]; },
+  /* one sentence for a market list that comes up empty: which source is missing and where to turn it on */
+  emptyWhy(){
+    const bn = this.binanceOn(), br = this.brokerOn();
+    if (!bn && !br) return 'No markets to show: the JustMarkets MT5 bridge isn’t connected, and Binance is off in Market settings.';
+    if (bn && !(STORE.universe || []).length) return 'Binance pairs are still loading.' + (br ? '' : ' The JustMarkets MT5 bridge isn’t connected.');
+    if (br && !this.brokerList().length) return 'Your JustMarkets account hasn’t reported any instruments yet.';
+    return '';
+  },
   fallback(sym){
     if (this.allowed(sym)) return sym;
     const base = Feed.baseOf(sym || '').replace(/USDT$/, 'USD');

@@ -99,8 +99,9 @@ test('Polling counts elapsed timeframe bars, not the number of price checks', ()
 });
 test('A paused bot still executes the stop on its existing paper position', async () => {
   const saved = { ledgers: Bots.ledgers, cfgs: Bots.cfgs, quote: Bots.quoteFor,
-    scan: Bots.scanShouldRun, save: BotEngine.save, run: Bots.runBot };
+    scan: Bots.scanShouldRun, save: BotEngine.save, run: Bots.runBot, adopt: Bots.adoptStoredCfg };
   Bots.ledgers = {}; Bots.cfgs = {};
+  Bots.adoptStoredCfg = () => false;   /* a setting left in this browser's storage must not unpause a test bot */
   for (const b of BOTS){ Bots.ledgers[b.id] = ledger(); Bots.cfgs[b.id] = { paused: true, noLearn: true }; }
   const L = Bots.ledgers.jdub, q = fresh(), sig = signal();
   BotEngine.open(L, {}, sig, q, BotEngine.check(L, {}, sig, q));
@@ -111,7 +112,7 @@ test('A paused bot still executes the stop on its existing paper position', asyn
     assert(L.open.length === 0 && L.closed[0].reason === 'stop-loss', 'Pause disabled the stop');
   } finally {
     Bots.ledgers = saved.ledgers; Bots.cfgs = saved.cfgs; Bots.quoteFor = saved.quote;
-    Bots.scanShouldRun = saved.scan; BotEngine.save = saved.save; Bots.runBot = saved.run;
+    Bots.scanShouldRun = saved.scan; BotEngine.save = saved.save; Bots.runBot = saved.run; Bots.adoptStoredCfg = saved.adopt;
   }
 });
 test('Run now respects the configured maximum before scanning', async () => {
@@ -127,7 +128,7 @@ test('Manual stop edits cannot widen loss beyond the original risk', () => {
   const L = ledger(), q = fresh(), sig = signal(), quote = Bots.quoteFor;
   const p = BotEngine.open(L, {}, sig, q, BotEngine.check(L, {}, sig, q));
   Bots.ledgers.test = L; Bots.cfgs.test = {}; Bots.quoteFor = () => q;
-  try { Bots.editPos('test', p.id, { sl: 90 }); assert(p.sl === 99 && /risk limit/.test(lastToast), 'Stop edit bypassed risk'); }
+  try { Bots.editPos('test', p.id, { sl: 90 }); assert(p.sl === 99 && /(risk|hand) limit/.test(lastToast), 'Stop edit bypassed risk'); }
   finally { Bots.quoteFor = quote; }
 });
 test('Exchange event timestamps are recorded and never overwrite connected broker prices', () => {

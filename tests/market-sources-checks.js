@@ -128,7 +128,7 @@ test('Settings button saves only its approved key, survives reload and respects 
 });
 test('A monitored broker symbol can be removed without erasing hidden watchlist choices',()=>{
   const spark=Watch.spark; Watch.spark=()=>{}; Watch.el=document.getElementById('watchBody');
-  Watch.list=['BTCUSDT']; MK.monitored=['ETHUSD.m'];
+  Watch.list=['BTCUSDT']; MK.monitored=['ETHUSD.m']; lsSet(Watch.CFG_KEY,{catsIntro:1,sort:'hand'});
   try {
     Watch.render(); assert(document.getElementById('watchBody').textContent.includes('ETH'),'Monitored broker symbol missing');
     Watch.remove('ETHUSD.m');

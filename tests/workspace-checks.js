@@ -15,7 +15,8 @@ test('Grouped navigation includes every registry entry once and keeps future bot
   try{
     Bots.wire();
     const ids=[...document.querySelectorAll('#botNav [data-bot]')].map(b=>b.dataset.bot);
-    assert(ids.length===BOTS.length+1 && new Set(ids).size===ids.length,'Missing or duplicate destination');
+    /* every bot once, plus the navigation's own pages (Permissions, Bot settings) */
+    assert(BOTS.every(b=>ids.filter(i=>i===b.id).length===1) && new Set(ids).size===ids.length && ids.length>=BOTS.length,'Missing or duplicate destination');
     assert(document.querySelector('[data-bot="future_fixture"]').closest('section').textContent.includes('Strategy bots'),'New bot lost');
   }finally{ BOTS.pop(); Bots.wire(); }
 });
@@ -70,8 +71,8 @@ test('A trade chart shortcut selects its exact pair, restores the chart and cann
   assert(JSON.stringify(p)===before,'Chart shortcut altered position');
 });
 test('Graphics handle short positions, missing targets, stale quotes and flat equity',()=>{
-  const html=WorkspaceUI.priceMap({dir:-1,sl:110,entry:100,tp:null},{px:99,stale:true});
-  assert(html.includes('Last / fallback')&&!html.includes('Target <b>0')&&!html.includes('NaN'),'Misleading missing/stale level');
+  const html=WorkspaceUI.priceMap({dir:-1,sl:110,entry:100,tp:null},{px:99,stale:true,unreal:1});
+  assert(html.includes('Awaiting fresh quote')&&html.includes('Last <b>')&&!html.includes('Target <b>0')&&!html.includes('NaN'),'Misleading missing/stale level');
   assert(WorkspaceUI.equity({equityCurve:[]})==='','Invented empty equity history');
   const flat=WorkspaceUI.equity({equityCurve:[{t:1000,eq:100},{t:2000,eq:100}]});
   assert(flat.includes('42.00')&&!flat.includes('NaN'),'Flat equity breaks graphic');

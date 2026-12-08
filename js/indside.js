@@ -21,6 +21,12 @@ const IndSide = {
     App.applyIndicators = (...a) => { const r = apply(...a); if (this.body.parentElement === this.host) setTimeout(() => this.show(), 0); return r; };
     document.querySelector('#sideTabs [data-tab="ind"]')?.addEventListener('click', () => this.show());
     this.host.innerHTML = '<div class="empty">Loading the indicators…</div>';
+    /* the side panel is narrower than the window: a row's "Show in" chips wrap instead of running off the edge */
+    if (!document.getElementById('indSideCss')){
+      const st = document.createElement('style'); st.id = 'indSideCss';
+      st.textContent = '.indInSide .indRow{flex-wrap:wrap}.indInSide .indRow>.indPane{flex:1 1 100%;justify-content:flex-start;min-width:0}.indInSide .indTargets{flex-wrap:wrap;min-width:0}';
+      document.head.appendChild(st);
+    }
   },
   placeholder(){
     if (this.body.parentElement === this.host) return;

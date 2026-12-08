@@ -158,6 +158,15 @@ const Screener = {
     syms.slice(0, 400).forEach(s => frag.appendChild(this.rows.get(s)));
     this.tbody.innerHTML = '';
     this.tbody.appendChild(frag);
+    if (!syms.length){ // an empty table says why, instead of showing blank rows
+      const tr = document.createElement('tr'), td = document.createElement('td');
+      tr.className = 'scrEmpty';
+      td.colSpan = this.tbody.closest('table')?.querySelectorAll('thead th').length || 9;
+      td.style.cssText = 'text-align:center;padding:28px 12px;opacity:.75;white-space:normal';
+      td.textContent = this.query && this.rows.size ? 'No pair matches “' + this.query + '”.'
+        : (typeof MarketSources !== 'undefined' && MarketSources.emptyWhy()) || 'No pairs to show yet.';
+      tr.appendChild(td); this.tbody.appendChild(tr);
+    }
     document.getElementById('scrCount').textContent = syms.length + ' pairs';
   },
   symbols(){ return typeof MarketSources !== 'undefined' ? MarketSources.list() : STORE.universe; },

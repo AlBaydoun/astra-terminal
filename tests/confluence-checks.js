@@ -19,7 +19,7 @@ document.getElementById('run').addEventListener('click',async()=>{
       MarketSources.brokerList=()=>[sym];MarketSources.allowed=()=>true;
       fixtureStorage=new Map();fixtureSaveFails=false;Bots.cfgs.confluence={...Confluence.defaults,paused:false,
         confluenceLimits:{...ConfluenceBot.defaultLimits(),maxOpen:1,maxPerSymbol:1,maxCorrelated:1,entriesPerDay:1,perTradeNotionalPct:100}};Bots.ledgers.confluence=BotEngine.blank('confluence');
-      Feed.bridge={server:'JustMarkets-Live',symbols:new Set([sym])};Feed.bridgeClock={offset:7200};Feed.specs[sym]=market.spec;
+      Feed.bridge={server:'JustMarkets-Live',symbols:new Set([sym])};Feed.alias={...Feed.alias,'XAUUSD.m':sym};Feed.bridgeClock={offset:7200};Feed.specs[sym]=market.spec;
       Date.now=()=>example.s.entryBar*1000-7200000+30000;
       API.klines=async()=>example.w;
       Feed.loadSpecs=async()=>Feed.specs;
@@ -137,6 +137,8 @@ document.getElementById('run').addEventListener('click',async()=>{
     const setupBoard=()=>{
       setup();const syms=['TESTA.s','TESTB.s'];MarketSources.brokerList=()=>syms;Feed.bridge.symbols=new Set(syms);
       for(const s of syms)Feed.specs[s]={...market.spec};
+      /* the test pairs stand in the Metals list, as a real broker pair stands in its own market */
+      Bots.MARKET_FALLBACK.gold.syms=[...new Set([...Bots.MARKET_FALLBACK.gold.syms,...syms])];
       Feed.quotes=async()=>{for(const s of syms){STORE.tickers.set(s,{last:example.s.entry,spread:example.s.entry*(s==='TESTA.s'?0.0002:0.0001)});Feed.srcOf[s]='bridge';Feed.quoteTime[s]=Date.now()/1000;}return [];};
       return syms;
     };

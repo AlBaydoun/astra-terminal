@@ -2,7 +2,8 @@ const output=document.getElementById('results');let passed=0,total=0;
 const assert=(v,message)=>{if(!v)throw Error(message);};
 const near=(a,b)=>Math.abs(a-b)<1e-9;
 function check(name,fn){total++;try{fn();passed++;output.textContent+='PASS '+name+'\n';}catch(e){output.textContent+='FAIL '+name+' · '+e.message+'\n';console.error(name,e);}}
-check('The folder contains all 15 standard oscillator types with unique IDs',()=>{assert(MT5_OSCILLATORS.length===15&&new Set(INDS.map(d=>d.id)).size===INDS.length,'Missing or duplicate definitions');MT5_OSCILLATORS.forEach(id=>assert(IND_BY_ID[id]?.category==='oscillators',id));});
+const MT5_OSCILLATORS=['atr','bearpower','bullpower','chaikin','cci','dem','force','macd_mt5','mom','osma','rsi','rvi','stoch','trix','wpr'];
+check('The folder contains all 15 standard oscillator types with unique IDs',()=>{assert(MT5_OSCILLATORS.length===15&&MT5_OSCILLATORS.every(id=>IND_CATS.oscillators.includes(id))&&new Set(INDS.map(d=>d.id)).size===INDS.length,'Missing or duplicate definitions');MT5_OSCILLATORS.forEach(id=>assert(IND_BY_ID[id]?.category==='oscillators',id));});
 check('MetaTrader MACD uses a simple signal; OsMA is a separate difference',()=>{
   const src=Array.from({length:80},(_,i)=>100+i+Math.sin(i)*3),m=MT5Osc.macd(src,12,26,9);
   for(let i=33;i<src.length;i++){

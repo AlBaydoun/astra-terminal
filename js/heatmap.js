@@ -89,7 +89,11 @@ const Heat = {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const items = this.arranged();
-    if (!items.length){ this.rects = []; const s = document.getElementById('heatSrc'); if (s) s.textContent = 'Nothing to show with these ⚙ choices'; return; }
+    if (!items.length){ this.rects = []; const s = document.getElementById('heatSrc');
+      // no data at all is a missing source or missing prices, not the user's ⚙ choices
+      if (s) s.textContent = this.data.length ? 'Nothing to show with these ⚙ choices'
+        : (typeof MarketSources !== 'undefined' && MarketSources.emptyWhy()) || 'No prices have arrived yet.';
+      return; }
     const total = items.reduce((a, b) => a + b.w, 0);
     this.rects = [];
     this.split(items.map(i => ({ ...i, area: i.w / total * W * H })), 0, 0, W, H);
