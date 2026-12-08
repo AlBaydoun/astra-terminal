@@ -86,9 +86,10 @@ const CandleRoom = window.CandleRoom = {
       B('clear', this._sure ? 'Press again to remove' : 'Clear', 'Remove every drawing and the trade test from this chart', null, this._sure ? 'warn' : '') + '<span class="tmcRead" data-p="read"></span>';
     const c2 = el.querySelector('.tmcCv'), c3 = el.querySelector('.tmc3d'); c2.hidden = this.d3; c3.hidden = !this.d3; c2.dataset.tool = this.tool; },
   foot(){ const el = this.el, st = this.st, TM = TimeMachine; if (!el || !st) return; const f = el.querySelector('[data-p="foot"]'), n = st.subs ? st.subs.length : 0, J = st.j == null ? n - 1 : st.j, sp = TM.spd || 1;
-    if (!f._b){ f._b = true; f.innerHTML = '<span class="tmcTrans"><button type="button" class="tmcBtn" data-c="first" title="To the candle\'s open (Home)">|◀ Open</button><button type="button" class="tmcBtn" data-c="back" title="One step back (←)">◀</button><button type="button" class="tmcBtn pri" data-c="play" title="Play or pause (Space)">▶ Play</button><button type="button" class="tmcBtn" data-c="fwd" title="One step on (→)">▶</button><button type="button" class="tmcBtn" data-c="last" title="To the candle\'s close (End)">Close ▶|</button></span>' +
+    if (!f._b){ f._b = true; f.innerHTML = '<span class="tmcTrans"><button type="button" class="tmcBtn" data-c="first" title="To the candle\'s open (Home)">|◀ Open</button><button type="button" class="tmcBtn" data-c="back" title="One step back (←)">◀</button><button type="button" class="tmcBtn pri" data-c="play" title="Play or pause (Space)">▶ Play</button><button type="button" class="tmcBtn" data-c="fwd" title="One step on (→)">▶</button><button type="button" class="tmcBtn" data-c="last" title="To the candle\'s close (End)">Close ▶|</button><button type="button" class="tmcBtn nxt" data-c="on" title="On into the next candle, from its open (→ at the close, or Page Down)"><span class="lng">Next candle</span><span class="sht">Next</span> ▶▶</button></span>' +
         '<input type="range" class="tmcSeek" min="0" max="1" step="1" value="0" aria-label="Moment inside the candle"><span class="tmcClock"><b></b><i></i></span>' +
         '<span class="tmcSeg" role="group" aria-label="Speed"><em>speed</em>' + [1, 2, 5, 10].map(v => '<button type="button" class="tmcBtn" data-c="spd:' + v + '" title="Play at ' + v + '×">' + v + '×</button>').join('') + '</span>'; }
+    f.querySelector('[data-c="on"]').classList.toggle('cue', st.j == null && !!n && !st.loading);
     const p = f.querySelector('[data-c="play"]'), lab = st.playing ? '❚❚ Pause' : '▶ Play'; if (p.textContent !== lab) p.textContent = lab; p.classList.toggle('on', !!st.playing);
     const sk = f.querySelector('.tmcSeek'); sk.disabled = !n; if (+sk.max !== Math.max(1, n - 1)) sk.max = Math.max(1, n - 1); if (!this._seeking && +sk.value !== J) sk.value = J; sk.style.setProperty('--f', (n > 1 ? J / (n - 1) * 100 : 100).toFixed(1) + '%');
     const ck = f.querySelector('.tmcClock'), t = !n ? '–' : st.j == null ? 'closed · ' + TM.hm(st.sym, st.T0 + st.S, this.sec()) : this.tl(st.subs[J].t + st.step[1]), s2 = n ? 'step ' + (J + 1) + ' of ' + n : ''; if (ck.firstChild.textContent !== t) ck.firstChild.textContent = t; if (ck.lastChild.textContent !== s2) ck.lastChild.textContent = s2;
@@ -101,6 +102,7 @@ const CandleRoom = window.CandleRoom = {
       '<li><b>Go finer.</b> “small candles” at the top changes their size, down to seconds where the market keeps them. Scroll to zoom, drag to move, double-click to fit.</li>' +
       '<li><b>Measure and mark.</b> Measure (' + K('M') + '): drag between two points. Price line (' + K('H') + ') and Time line (' + K('V') + '): one press. Click a drawing to edit it, right-click to remove it.</li>' +
       '<li><b>Test a trade.</b> ' + K('T') + ', then three presses: entry, target, stop. The chart says which was reached first and when. “What came next” looks past the playhead and past the candle’s close.</li>' +
+      '<li><b>On into the next candle.</b> “Next candle ▶▶”, ' + K('→') + ' at the close, ' + K('Page Down') + ', or a press on “what came next” opens the candle after this one at its open, with nothing of it shown yet. ' + K('←') + ' at the open goes back into the one before.</li>' +
       '<li><b>The signals through the candle.</b> The strip under the chart counts the readings pointing up and down at each moment. The chips name the readings that flipped: press one to jump there.</li></ul>' +
       '<p>It only reads past candles and draws. Nothing here places or changes an order.</p><button type="button" class="tmcBtn pri" data-c="gotit">Got it</button></div>';
     h.hidden = false; const b = h.querySelector('button'); if (b) b.focus({ preventScroll: true }); },
@@ -120,10 +122,11 @@ const CandleRoom = window.CandleRoom = {
     if (v.startsWith('step:')){ const s = TM.steps(st.S, st.sym).find(x => x[0] === v.slice(5)); if (!s) return; if (!TM.can(st.sym, st.T0, s[1])){ TM.toast('That candle is too far back for ' + TM.words(s[1]).replace('-', ' ') + ' candles', 'warn'); return; } this.want = s[0]; if (st.step && st.step[0] === s[0]) return; TM.stop(kind); TM.setJ(kind, null); st.step = s; this.tt = null; TM.load(st, () => TM.repaint(kind)); return; }
     if (v.startsWith('spd:')){ TM.setSpeed(kind, +v.slice(4)); return this.foot(); }
     if (v === 'cprev') return TM.go(kind, -1); if (v === 'cnext') return TM.go(kind, 1);
+    if (v === 'on'){ this._nav = Date.now(); return void TM.walk(kind, 1, !!st.playing); } if (v === 'off'){ this._nav = Date.now(); return void TM.walk(kind, -1); }
     if (!n) return;
     if (v === 'play') return TM.play(kind);
     TM.stop(kind); this._nav = Date.now();
-    if (v === 'first') return TM.setJ(kind, 0); if (v === 'last') return TM.setJ(kind, null); if (v === 'back') return TM.setJ(kind, Math.max(0, J - 1)); if (v === 'fwd') return TM.setJ(kind, J + 1); },
+    if (v === 'first') return TM.setJ(kind, 0); if (v === 'last') return TM.setJ(kind, null); if (v === 'back') return st.j === 0 ? void TM.walk(kind, -1) : TM.setJ(kind, Math.max(0, J - 1)); if (v === 'fwd') return st.j == null ? void TM.walk(kind, 1) : TM.setJ(kind, J + 1); },
   setTool(t){ if (this.d3) return; this.tool = t; if (t === 'trade') this.tt = { n: 0 }; try { Draws.closeCard(); } catch(e){} this._hs = ''; this.soon(); },
   bind(el){ const TM = TimeMachine;
     el.addEventListener('click', e => { const b = e.target.closest('[data-c]'), k = e.target.closest('[data-k]'); if (b){ e.preventDefault(); e.stopPropagation(); this.act(b.dataset.c); return; } if (k && this.st){ e.preventDefault(); TM.stop(this.kind); this._nav = Date.now(); TM.setJ(this.kind, +k.dataset.k); } });
@@ -134,8 +137,9 @@ const CandleRoom = window.CandleRoom = {
       if (e.key === 'Escape'){ e.preventDefault(); const h = el.querySelector('[data-p="help"]'); if (!h.hidden) return this.help(false); if (typeof Draws !== 'undefined' && (Draws.op || document.getElementById('dwCard'))){ Draws.op = null; Draws.closeCard(); return this.soon(); } if (this.tool !== 'pan') return this.setTool('pan'); return this.close(); }
       if (tag === 'INPUT' && e.target.type !== 'range') return; if (!st) return; const n = st.subs ? st.subs.length : 0, J = st.j == null ? n - 1 : st.j, k = e.key.length === 1 ? e.key.toLowerCase() : e.key, big = e.shiftKey ? Math.max(2, Math.round(n / 12)) : 1;
       if (k === ' ' && tag === 'BUTTON') return;
-      if (k === 'ArrowLeft'){ if (n){ TM.stop(this.kind); this._nav = Date.now(); TM.setJ(this.kind, Math.max(0, J - big)); } }
-      else if (k === 'ArrowRight'){ if (n){ TM.stop(this.kind); this._nav = Date.now(); TM.setJ(this.kind, J + big); } }
+      if (k === 'ArrowLeft'){ if (n){ TM.stop(this.kind); this._nav = Date.now(); if (st.j === 0) TM.walk(this.kind, -1); else TM.setJ(this.kind, Math.max(0, J - big)); } }
+      else if (k === 'ArrowRight'){ if (n){ TM.stop(this.kind); this._nav = Date.now(); if (st.j == null) TM.walk(this.kind, 1); else TM.setJ(this.kind, J + big); } }
+      else if (k === 'PageDown') this.act('on'); else if (k === 'PageUp') this.act('off');
       else if (k === 'Home'){ if (n){ TM.stop(this.kind); this._nav = Date.now(); TM.setJ(this.kind, 0); } }
       else if (k === 'End'){ if (n){ TM.stop(this.kind); this._nav = Date.now(); TM.setJ(this.kind, null); } }
       else if (k === ' '){ if (n) TM.play(this.kind); }
@@ -164,7 +168,7 @@ const CandleRoom = window.CandleRoom = {
       window.addEventListener('mouseup', e => { if (!this.on || !this.el) return; const c = this.el.querySelector('.tmcCv');
         if (this._dw){ this._dw = false; const line = this.tool === 'hl' || this.tool === 'vl'; if (typeof Draws !== 'undefined' && Draws.op){ const g = this.dg(), p = at(e, c); if (g) Draws.up(c.parentElement, g, p.x, p.y, () => this.soon()); } if (line) this.setTool('pan'); this.soon(); return; }
         if (this._scrub){ this._scrub = null; return; }
-        const d = this._pan; if (d){ this._pan = null; c.classList.remove('grab'); const m = this.m; if (!d.moved && m && this.tool === 'pan'){ const i = Math.round(m.F(d.lx)); if (i >= m.n0 && i < m.n0 + m.n){ TimeMachine.stop(this.kind); TimeMachine.setJ(this.kind, i - m.n0); } } } });
+        const d = this._pan; if (d){ this._pan = null; c.classList.remove('grab'); const m = this.m; if (!d.moved && m && this.tool === 'pan'){ const i = Math.round(m.F(d.lx)); if (i >= m.n0 && i < m.n0 + m.n){ TimeMachine.stop(this.kind); TimeMachine.setJ(this.kind, i - m.n0); } else if (i >= m.n0 + m.n && this.next && d.lx < m.x1) this.act('on'); } } });
       window.addEventListener('resize', () => { if (this.on){ this.place(); this.soon(); } });
       window.addEventListener('scroll', () => { if (!this.on || this._plT) return; this._plT = requestAnimationFrame(() => { this._plT = 0; if (this.on){ this.place(); } }); }, true); } },
   clampV(){ const v = this.v, D = this._d; if (!v || !D) return; const nv = this.nv(D), span = v.b - v.a; if (v.a < -span * 0.6){ v.a = -span * 0.6; v.b = v.a + span; } if (v.b > nv + span * 0.6){ v.b = nv + span * 0.6; v.a = v.b - span; } },
@@ -244,7 +248,7 @@ const CandleRoom = window.CandleRoom = {
       c.strokeStyle = 'rgba(79,216,247,.4)'; c.setLineDash([3, 4]); line(hpx(xs0), 0, hpx(xs0), mainH); line(hpx(xs1), 0, hpx(xs1), mainH); c.setLineDash([]);
       c.font = '700 9.5px ' + mono; c.textBaseline = 'top';
       if (xs0 - x0 > 70){ c.fillStyle = 'rgba(134,150,180,.75)'; c.textAlign = 'right'; c.fillText('BEFORE IT', xs0 - 8, 8); }
-      if (this.next && x1 - xs1 > 110){ c.fillStyle = 'rgba(134,150,180,.75)'; c.textAlign = 'left'; c.fillText('WHAT CAME NEXT', xs1 + 8, 8); }
+      if (this.next && x1 - xs1 > 110){ c.fillStyle = 'rgba(134,150,180,.75)'; c.textAlign = 'left'; c.fillText(x1 - xs1 > 300 ? 'WHAT CAME NEXT · PRESS HERE TO GO ON INTO IT' : 'WHAT CAME NEXT', xs1 + 8, 8); }
       if (b - a > 150){ c.fillStyle = cy; c.textAlign = 'left'; c.fillText('OPEN ' + TM.hm(st.sym, st.T0, this.sec()), a + 7, 8); if (b - a > 300){ c.textAlign = 'right'; c.fillText('CLOSE ' + TM.hm(st.sym, st.T0 + st.S, this.sec()), b - 7, 8); } } }
     /* the candle's range so far, as a band over the small candles */
     { c.beginPath(); for (let k = 0; k <= J; k++){ const xa = X(n0 + k) - cw / 2, y = Y(D.rh[k]); if (k === 0) c.moveTo(xa, y); else c.lineTo(xa, y); c.lineTo(xa + cw, y); } for (let k = J; k >= 0; k--){ const xa = X(n0 + k) - cw / 2, y = Y(D.rl[k]); c.lineTo(xa + cw, y); c.lineTo(xa, y); } c.closePath();

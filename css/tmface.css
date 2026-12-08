@@ -2997,7 +2997,25 @@ html.cpNoTicker #tickerStrip { display: none !important; }
 .tmeRead > span { padding: 3px 8px; border-radius: 6px; background: rgba(126,156,224,.08); color: #8696B4; font-size: 11.5px; }
 .tmeRead b { color: #E6EEFF; font-weight: 700; margin-left: 2px; } .tmeRead .tmeSigs b { margin-left: 6px; }
 .tmeTrack .up, .tmeWhy .up { color: #3DDC97; } .tmeTrack .dn, .tmeWhy .dn { color: #FF6B7A; }
-#tmeCh { position: absolute; left: 10px; right: 74px; bottom: 30px; z-index: 40; margin: 0; backdrop-filter: blur(6px); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+/* the track on Charts: a window of its own under the chart (or above it), so it never lies on the candles; or floating, dragged by its title */
+#tmeCh { flex: none; position: relative; z-index: 3; margin: 4px 0 0; border-radius: 10px; }
+#tmeCh[data-place="above"] { margin: 0 0 4px; }
+#tmeCh:not([data-place="float"]) { padding: 6px 10px 7px; gap: 5px; } #tmeCh:not([data-place="float"]) .tmeFilm { height: 58px; } #tmeCh:not([data-place="float"]) .tmeTip { display: none; }
+#tmeCh[data-place="float"] { position: absolute; z-index: 40; margin: 0; width: min(680px, calc(100% - 84px)); backdrop-filter: blur(6px); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+#tmeCh[data-place="float"] .tmeHead { cursor: grab; } #tmeCh.drag { opacity: .93; } #tmeCh.drag .tmeHead { cursor: grabbing; }
+.tmeSpot { min-width: 28px; padding: 0 6px; color: #8FA3C8; }
+/* Time machine and Signals, in sight on the chart itself */
+#tmeBar { position: absolute; top: 6px; right: 112px; z-index: 6; display: none; gap: 4px; }
+html[data-face="tm"] #tmeBar { display: inline-flex; }
+#tmeBar button { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 7px; border: 1px solid rgba(126,156,224,.28); background: rgba(8,14,28,.72); color: #B9C7E3; font: 600 11px Inter, sans-serif; cursor: pointer; backdrop-filter: blur(6px); white-space: nowrap; transition: color .15s, border-color .15s, background .15s; }
+#tmeBar button:hover { color: #fff; border-color: rgba(79,216,247,.7); } #tmeBar button:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 1px; }
+#tmeBar button.on { color: #4FD8F7; border-color: rgba(79,216,247,.6); background: rgba(79,216,247,.12); } #tmeBar svg { flex: none; }
+#tmeBar button i { width: 7px; height: 7px; border-radius: 50%; background: #5C6F92; } #tmeBar button.on i { background: #3DDC97; box-shadow: 0 0 6px rgba(61,220,151,.7); }
+/* on into the next candle, from the candle's own chart */
+.tmcBtn.nxt { border-color: rgba(255,215,120,.5); color: #FFD778; } .tmcBtn.nxt:hover { border-color: #FFD778; color: #fff; }
+.tmcBtn.nxt.cue { background: rgba(255,215,120,.14); border-color: #FFD778; animation: tmcCue 1.6s ease-in-out 3; }
+@keyframes tmcCue { 50% { box-shadow: 0 0 0 4px rgba(255,215,120,.18); } }
+@media (prefers-reduced-motion: reduce){ .tmcBtn.nxt.cue { animation: none; } }
 #tmeRp { position: absolute; left: 8px; right: 76px; bottom: 26px; z-index: 6; margin: 0; backdrop-filter: blur(6px); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
 #tmeSigs { position: absolute; z-index: 4; pointer-events: none; overflow: hidden; }
 .tmeSig { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; padding: 2px 4px; border: 0; border-radius: 4px; font: 700 9px/1 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .02em; cursor: pointer; white-space: nowrap; }

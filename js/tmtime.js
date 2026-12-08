@@ -71,7 +71,9 @@ const TimeMachine = window.TimeMachine = {
     try { const all = await this.all(st.sym, st.S, st.T0, st.step), b = all.filter(x => x.t >= st.T0 && x.t < st.T0 + st.S); st.lead = all.filter(x => x.t < st.T0); st.after = all.filter(x => x.t >= st.T0 + st.S);
       if (!b.length) st.err = 'No ' + this.words(st.step[1]) + ' candles were found inside this one (the market may have been closed, or the history does not go back that far).'; st.subs = b; }
     catch(e){ st.err = e && e.message === 'none' ? 'This market has no finer candles to read.' : e && e.message === 'far' ? 'That candle is too far back for ' + this.words(st.step[1]) + ' steps.' : 'The finer candles could not be read just now.'; }
-    st.loading = false; after(); this.echo(st === this.rp ? 'rp' : 'ch'); },
+    st.loading = false; after(); const K = st === this.rp ? 'rp' : 'ch';
+    if (st.enter){ const play = st.enter.play; st.enter = null; if (this.st(K) === st){ if (st.subs && st.subs.length){ this.setJ(K, 0); if (play) this.play(K); } else if (K === 'ch') this.chPatch(null); } }
+    this.echo(K); },
 
   /* ---------- what the chart read at that moment ---------- */
   read(P, i){ const I = ProInd, o = {}; if (!P || i == null || i < 0 || i >= P.n) return o;
@@ -90,14 +92,14 @@ const TimeMachine = window.TimeMachine = {
   /* ---------- the track: one candle, played from inside, like a clip on a timeline ---------- */
   st(kind){ return kind === 'rp' ? this.rp : this.ch; },
   paintTrack(box, kind, hint){ const st = this.st(kind);
-    if (!st){ box.innerHTML = '<div class="tmeHead"><b>TIME MACHINE</b><span>' + this.esc(hint || 'Press a candle on the chart: everything goes back to it.') + '</span><span class="grow"></span><button type="button" class="tmeBtn" data-tme="close">✕</button></div>'; this.bindTrack(box, kind); return; }
+    if (!st){ box.innerHTML = '<div class="tmeHead"><b>TIME MACHINE</b><span>' + this.esc(hint || 'Press a candle on the chart: everything goes back to it.') + '</span><span class="grow"></span>' + (kind === 'ch' ? this.spotBtn() : '') + '<button type="button" class="tmeBtn" data-tme="close" title="Close the time machine">✕</button></div>'; this.bindTrack(box, kind); return; }
     const steps = this.steps(st.S, st.sym), n = st.subs ? st.subs.length : 0, why = st.why && st.why.length ? '<span class="tmeWhy">' + st.why.map(s => '<em class="' + (s.dir > 0 ? 'up' : 'dn') + '">' + (s.dir > 0 ? '▲ ' : '▼ ') + this.esc(s.name) + '</em>').join('') + '</span>' : '';
     box.innerHTML = '<div class="tmeHead"><b>INSIDE THE ' + this.esc(this.tfName(st.S).toUpperCase()) + ' CANDLE</b><span class="tmeWhen">' + this.esc(this.day(st.sym, st.T0, st.S)) + '</span>' + why +
         (st.step && n ? '<span>' + n + ' × ' + this.esc(this.words(st.step[1])) + ' steps</span>' : '') + '<span class="grow"></span>' +
         (steps.length > 1 ? '<span class="tmeSeg">' + steps.map(x => '<button type="button" class="tmeBtn' + (st.step && st.step[0] === x[0] ? ' on' : '') + (this.can(st.sym, st.T0, x[1]) ? '' : ' dead') + '" data-tme="step:' + x[0] + '" title="' + (this.can(st.sym, st.T0, x[1]) ? 'Steps of ' + this.esc(this.words(x[1]).replace('-', ' ')) + 's' : 'Too far back for steps this fine') + '">' + x[0] + '</button>').join('') + '</span>' : '') +
         '<button type="button" class="tmeBtn room" data-tme="room" title="Open this candle as a full chart of its own: smaller candles, drawing tools, a trade test and the signals through it (Enter)">⤢ Open this candle</button>' +
         '<button type="button" class="tmeBtn" data-tme="prev" title="The candle before">◀ candle</button><button type="button" class="tmeBtn pri' + (st.playing ? ' on' : '') + '" data-tme="play" title="Play the inside of this candle (space)">' + (st.playing ? '❚❚' : '▶') + '</button><button type="button" class="tmeBtn" data-tme="next" title="The candle after">candle ▶</button>' +
-        '<button type="button" class="tmeBtn' + (st.j == null ? ' on' : '') + '" data-tme="whole" title="The candle as it closed">Whole candle</button><button type="button" class="tmeBtn" data-tme="close" title="Close the time machine">✕</button></div>' +
+        '<button type="button" class="tmeBtn' + (st.j == null ? ' on' : '') + '" data-tme="whole" title="The candle as it closed">Whole candle</button>' + (kind === 'ch' ? this.spotBtn() : '') + '<button type="button" class="tmeBtn" data-tme="close" title="Close the time machine">✕</button></div>' +
       '<div class="tmeFilm">' + (st.loading ? '<div class="tmeMsg">Reading the candles inside it…</div>' : st.err ? '<div class="tmeMsg">' + this.esc(st.err) + '</div>' : '<canvas></canvas>') + '</div>' +
       '<div class="tmeRead" data-tmeread></div>' +
       '<div class="tmeTip" title="Press ▶ or drag the blue playhead to watch this candle form. ← → move one step. Open this candle (Enter) turns it into a full chart with tools. The signals panel on the right follows the playhead.">▶ or drag the blue line to watch it form · ← → one step · <b>⤢ Open this candle</b> (Enter): a full chart with tools · the signals panel follows</div>';
@@ -124,13 +126,20 @@ const TimeMachine = window.TimeMachine = {
   bindTrack(box, kind){ if (box._tmeB) return; box._tmeB = true; box.tabIndex = 0;
     box.addEventListener('click', e => { const b = e.target.closest('[data-tme]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const v = b.dataset.tme, st = this.st(kind);
       if (v === 'close') return kind === 'rp' ? this.rpClose() : this.chClose(true);
+      if (v === 'place') return this.spotNext();
       if (!st) return; if (v === 'prev') return this.go(kind, -1); if (v === 'next') return this.go(kind, 1); if (v === 'play') return this.play(kind); if (v === 'whole') return this.setJ(kind, null); if (v === 'room') return void (typeof CandleRoom !== 'undefined' && CandleRoom.open(kind));
       if (v.startsWith('step:')){ const s = this.steps(st.S, st.sym).find(x => x[0] === v.slice(5)); if (!s || !this.can(st.sym, st.T0, s[1])) return; this.stop(kind); this.setJ(kind, null); st.step = s; this.load(st, () => this.repaint(kind)); } });
+    /* floating: its title bar drags it, inside the chart */
+    box.addEventListener('pointerdown', e => { if (kind !== 'ch' || box.dataset.place !== 'float' || e.button !== 0 || !e.target.closest('.tmeHead') || e.target.closest('button')) return; const wrap = this.$('mainWrap'); if (!wrap) return; e.preventDefault(); e.stopPropagation();
+      const w = wrap.getBoundingClientRect(), r = box.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; box.classList.add('drag');
+      const mv = ev => { const x = Math.max(0, Math.min(Math.max(0, w.width - r.width), ev.clientX - w.left - dx)), y = Math.max(0, Math.min(Math.max(0, w.height - r.height), ev.clientY - w.top - dy)); box.style.left = x + 'px'; box.style.top = y + 'px'; this._fp = { x, y }; },
+        up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); box.classList.remove('drag'); if (this._fp) try { localStorage.setItem(this.FKEY, JSON.stringify(this._fp)); } catch(x){} };
+      window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); });
     box.addEventListener('pointerdown', e => { const cv = e.target.closest('.tmeFilm canvas'), st = this.st(kind); if (!cv || !st || !st.subs || !st.subs.length || e.button !== 0) return; e.preventDefault(); e.stopPropagation(); this.stop(kind); try { cv.setPointerCapture(e.pointerId); } catch(x){}
       const at = ev => { const r = cv.getBoundingClientRect(), n = st.subs.length, slot = (r.width - 20) / n; return Math.max(0, Math.min(n - 1, Math.floor((ev.clientX - r.left - 10) / slot))); };
       this.setJ(kind, at(e)); const mv = ev => this.setJ(kind, at(ev)), up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up); }; cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); box.focus({ preventScroll: true }); });
     box.addEventListener('keydown', e => { const st = this.st(kind); if (!st || !st.subs || !st.subs.length || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return; const n = st.subs.length, j = st.j == null ? n - 1 : st.j;
-      if (e.key === 'ArrowLeft'){ this.stop(kind); this.setJ(kind, Math.max(0, j - 1)); } else if (e.key === 'ArrowRight'){ this.stop(kind); this.setJ(kind, j + 1 >= n - 1 ? null : j + 1); } else if (e.key === 'Home'){ this.stop(kind); this.setJ(kind, 0); } else if (e.key === 'End'){ this.stop(kind); this.setJ(kind, null); } else if (e.key === ' '){ this.play(kind); } else if (e.key === 'Enter'){ if (typeof CandleRoom !== 'undefined') CandleRoom.open(kind); } else return;
+      if (e.key === 'ArrowLeft'){ this.stop(kind); if (st.j === 0) this.walk(kind, -1); else this.setJ(kind, Math.max(0, j - 1)); } else if (e.key === 'ArrowRight'){ this.stop(kind); if (st.j == null) this.walk(kind, 1); else this.setJ(kind, j + 1 >= n - 1 ? null : j + 1); } else if (e.key === 'Home'){ this.stop(kind); this.setJ(kind, 0); } else if (e.key === 'End'){ this.stop(kind); this.setJ(kind, null); } else if (e.key === ' '){ this.play(kind); } else if (e.key === 'Enter'){ if (typeof CandleRoom !== 'undefined') CandleRoom.open(kind); } else return;
       e.preventDefault(); e.stopPropagation(); }); },
   setJ(kind, j){ const st = this.st(kind); if (!st) return; if (j != null && (!st.subs || j >= st.subs.length - 1)) j = null; if (j === st.j && st._painted) return; st.j = j; st._painted = true; const bar = j == null ? null : this.part(st, j);
     if (kind === 'rp') this.rpPatch(bar); else this.chPatch(bar);
@@ -145,6 +154,24 @@ const TimeMachine = window.TimeMachine = {
   box(kind){ return this.$(kind === 'rp' ? 'tmeRp' : 'tmeCh'); },
   repaint(kind){ if (kind === 'rp') this.rpStage(); else this.chStage(); },
   go(kind, d){ const st = this.st(kind); if (!st) return; this.stop(kind); if (kind === 'rp') this.rpOpen(st.k + d); else this.chOpen(st.idx + d, null, true); },
+  /* on into the candle after this one, standing at its open (nothing of it shown yet); back lands on the close of the one before */
+  atEnd(kind){ const st = this.st(kind); if (!st) return true; if (kind === 'rp'){ const V = typeof Replay !== 'undefined' && Replay.V; return !V || st.k >= V.P.n - 1; } return st.idx >= Chart.raw.length - 1; },
+  walk(kind, d, play){ const st0 = this.st(kind); if (!st0) return false;
+    if (d > 0 && this.atEnd(kind)){ this.toast('This is the newest candle here: the next one has not started yet', 'info'); return false; }
+    if (d < 0 && (kind === 'rp' ? st0.k <= 0 : st0.idx <= 10)){ this.toast('This is the first candle that can be opened here', 'info'); return false; }
+    this.go(kind, d); const st = this.st(kind); if (!st || st === st0) return false;
+    if ((d > 0 || play) && st.loading){ st.enter = { play: !!play }; if (kind === 'ch') this.chPatch({ high: st.O, low: st.O, close: st.O, volume: 0 }); } return true; },
+
+  /* ---------- where the track on Charts sits: under the chart like an indicator window, above it, or floating ---------- */
+  PKEY: 'astra_tme_place', FKEY: 'astra_tme_float',
+  SPOTS: [['below', '▁ Below', 'under the chart, like an indicator window'], ['above', '▔ Above', 'fixed above the chart'], ['float', '❐ Floating', 'over the chart: drag it by its title']],
+  spot(){ let p = ''; try { p = localStorage.getItem(this.PKEY) || ''; } catch(e){} return this.SPOTS.some(x => x[0] === p) ? p : 'below'; },
+  spotNext(){ const i = this.SPOTS.findIndex(x => x[0] === this.spot()), p = this.SPOTS[(i + 1) % this.SPOTS.length]; try { localStorage.setItem(this.PKEY, p[0]); } catch(e){} this.chStage(); this.toast('Time machine track: ' + p[2], 'info'); },
+  spotBtn(){ const p = this.SPOTS.find(x => x[0] === this.spot()); return '<button type="button" class="tmeBtn tmeSpot" data-tme="place" title="Where this track sits. Now: ' + this.esc(p[2]) + '. Press for the next place: below the chart, above it, floating." aria-label="Where this track sits: ' + this.esc(p[1].slice(2)) + '">' + p[1].slice(0, 1) + '</button>'; },
+  floatAt(box){ const wrap = this.$('mainWrap'); if (!wrap) return; let p = this._fp; if (!p){ try { p = JSON.parse(localStorage.getItem(this.FKEY) || 'null'); } catch(e){} }
+    const W = wrap.clientWidth, H = wrap.clientHeight, bw = box.offsetWidth || 620, bh = box.offsetHeight || 170; if (!p || typeof p.x !== 'number' || typeof p.y !== 'number') p = { x: 10, y: H - bh - 34 };
+    p = { x: Math.max(0, Math.min(Math.max(0, W - bw), p.x)), y: Math.max(0, Math.min(Math.max(0, H - bh), p.y)) }; this._fp = p; box.style.left = p.x + 'px'; box.style.top = p.y + 'px'; },
+  chFit(){ requestAnimationFrame(() => { try { window.dispatchEvent(new Event('resize')); } catch(e){} this.sigSoon(); }); },
 
   /* ---------- the others follow: the candle's own chart, the Signals board, the Replay's signals card ---------- */
   echo(kind){ try { if (typeof CandleRoom !== 'undefined') CandleRoom.sync(kind); } catch(e){ console.warn('candle room', e); }
@@ -256,11 +283,29 @@ const TimeMachine = window.TimeMachine = {
     const st = this.ch = { idx, sym: STORE.symbol, S, T0, O: c.open, full: { o: c.open, h: c.high, l: c.low, c: c.close, v: c.volume || 0 }, j: null, part: null, subs: null, why: why || null, step: this.stepFor(STORE.symbol, S, T0, keep ? prev : null) };
     C.replay.idx = idx; C.replayRender(); try { C.main.timeScale().scrollToRealTime(); } catch(e){}
     this.chStage(); this.load(st, () => { if (this.ch === st) this.chStage(); }); this.sigSoon(); },
-  chClose(exit){ clearTimeout(this._cF); if (this._pick){ this._pick = false; try { Chart.replay.selecting = false; } catch(e){} const mw = this.$('mainWrap'); if (mw) mw.classList.remove('drawing'); } if (this.ch){ this.stop('ch'); this.ch = null; } const b = this.$('tmeCh'); if (b) b.remove(); if (exit && typeof Chart !== 'undefined' && Chart.replay.active) Chart.replayExit(); this.sigSoon(); this.echo('ch'); },
+  chClose(exit){ clearTimeout(this._cF); if (this._pick){ this._pick = false; try { Chart.replay.selecting = false; } catch(e){} const mw = this.$('mainWrap'); if (mw) mw.classList.remove('drawing'); } if (this.ch){ this.stop('ch'); this.ch = null; } const b = this.$('tmeCh'); if (b){ b.remove(); this.chFit(); } if (exit && typeof Chart !== 'undefined' && Chart.replay.active) Chart.replayExit(); this.sigSoon(); this.echo('ch'); },
   chFollow(){ const st = this.ch, C = Chart; if (!st || !C.replay.active || C.replay.idx === st.idx) return; st.part = null; clearTimeout(this._cF); if (C.replay.playing) return; const k = C.replay.idx; this._cF = setTimeout(() => { if (this.ch && C.replay.active && C.replay.idx === k && !C.replay.playing) this.chOpen(k, null, true); }, 300); },
-  chStage(){ const wrap = this.$('mainWrap'); if (!wrap) return; let box = this.$('tmeCh'); if (!this.ch && !this._pick){ if (box) box.remove(); return; }
-    if (!box){ box = document.createElement('div'); box.id = 'tmeCh'; box.className = 'tmeTrack'; wrap.appendChild(box); }
-    this.paintTrack(box, 'ch', 'Press a candle on the chart: it goes back to that candle, with every indicator as it was then.'); },
+  chStage(){ const wrap = this.$('mainWrap'); if (!wrap) return; let box = this.$('tmeCh'); if (!this.ch && !this._pick){ if (box){ box.remove(); this.chFit(); } return; }
+    const fresh = !box; if (fresh){ box = document.createElement('div'); box.id = 'tmeCh'; box.className = 'tmeTrack'; }
+    /* its place: a window of its own under the chart (the candles keep their room), above the chart, or floating over it */
+    const p = this.spot(), was = box.dataset.place; if (p === 'float'){ if (box.parentNode !== wrap) wrap.appendChild(box); } else if (p === 'above'){ if (wrap.previousElementSibling !== box) wrap.before(box); } else if (wrap.nextElementSibling !== box) wrap.after(box);
+    box.dataset.place = p; if (p !== 'float'){ box.style.left = ''; box.style.top = ''; }
+    this.paintTrack(box, 'ch', 'Press a candle on the chart: it goes back to that candle, with every indicator as it was then.');
+    if (p === 'float') this.floatAt(box); if (fresh || was !== p) this.chFit(); },
+  /* the two switches on the chart itself, so they are in sight: Time machine, and the signal dots */
+  bar(){ const wrap = this.$('mainWrap'); if (!wrap) return; let el = this.$('tmeBar');
+    if (!el){ el = document.createElement('div'); el.id = 'tmeBar'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Time machine and signals');
+      el.innerHTML = '<button type="button" data-tmb="time">' + this.ICON.replace('<svg ', '<svg width="13" height="13" ') + '<span>Time machine</span></button>' +
+        '<button type="button" data-tmb="sig"><i aria-hidden="true"></i><span>Signals</span></button>';
+      el.addEventListener('click', e => { const b = e.target.closest('[data-tmb]'); if (!b) return; e.preventDefault(); e.stopPropagation(); if (b.dataset.tmb === 'sig') this.sigSet(!this.sigOn()); else if (this.ch || this._pick){ this.chClose(true); this.tools(); } else this.startPick(); });
+      for (const ev of ['mousedown', 'dblclick', 'pointerdown']) el.addEventListener(ev, e => e.stopPropagation()); wrap.appendChild(el); }
+    else if (el.parentNode !== wrap) wrap.appendChild(el);
+    const t = el.firstChild, g = el.lastChild, on = !!(this.ch || this._pick), sg = this.sigOn(); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on); g.classList.toggle('on', sg); g.setAttribute('aria-pressed', sg);
+    t.title = on ? 'The time machine is on. Press to leave it and come back to now.' : 'Time machine: press, then press a candle. The chart goes back to it, and you can play the inside of that candle.';
+    g.title = sg ? 'The signals are drawn above and below the candles. Press to hide them.' : 'Draw the signals of the Signals tab above and below the candles (press one to go back to its candle).';
+    /* on the row of the price readout when there is room beside it, else one row down */
+    const a = wrap.getBoundingClientRect(), r = el.getBoundingClientRect(); let top = 6; if (el.offsetWidth) for (const id of ['legend', 'replayBar']){ const o = this.$(id); if (!o || o.offsetParent === null) continue; const l = o.getBoundingClientRect(); if (!l.width || !l.height) continue; if (id === 'legend') top = Math.max(top, Math.round(l.top - a.top)); if (l.right + 10 > r.left && l.left < r.right) top = Math.max(top, Math.round(l.bottom - a.top) + 3); }
+    const tp = top + 'px'; if (el.style.top !== tp) el.style.top = tp; },
   /* Tools: "Time machine" and "Signals on chart" next to Bar replay */
   tools(){ const rb = this.$('replayBtn'); if (!rb) return; let a = this.$('tmeBtn'), s = this.$('tmeSigBtn');
     if (!a){ a = document.createElement('button'); a.id = 'tmeBtn'; a.type = 'button'; a.className = 'tbtn'; a.title = 'Time machine: press a candle and the chart goes back to it, then play the inside of that candle'; a.dataset.tml = 'Time machine'; a.innerHTML = this.ICON.replace('<svg ', '<svg width="15" height="15" ') + ' Time';
@@ -269,7 +314,7 @@ const TimeMachine = window.TimeMachine = {
       s.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V8M12 20V4M19 20v-9"/><path d="m3 10 2-2 2 2M10 6l2-2 2 2"/></svg> Signals';
       s.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); this.sigSet(!this.sigOn()); }); }
     if (rb.nextElementSibling !== a) rb.after(a); if (a.nextElementSibling !== s) a.after(s);
-    s.dataset.tml = 'Signals on chart: ' + (this.sigOn() ? 'on' : 'off'); s.classList.toggle('active', this.sigOn()); a.classList.toggle('active', !!(this.ch || this._pick)); },
+    s.dataset.tml = 'Signals on chart: ' + (this.sigOn() ? 'on' : 'off'); s.classList.toggle('active', this.sigOn()); a.classList.toggle('active', !!(this.ch || this._pick)); this.bar(); },
   startPick(){ const C = typeof Chart !== 'undefined' ? Chart : null; if (!C || !C.raw || C.raw.length < 50){ this.toast('Not enough candles on this chart yet', 'warn'); return; }
     if (typeof Face !== 'undefined' && Face.on && Face.on() && Face.go){ try { Face.go('chart'); } catch(e){} }
     this._pick = true; C.replay.selecting = true; const mw = this.$('mainWrap'); if (mw) mw.classList.add('drawing'); this.chStage(); this.tools();
