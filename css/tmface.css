@@ -3116,3 +3116,30 @@ html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 /* a Binance row among MetaTrader's: spot, in coins and USDT */
 .bnVenueTag { display: inline-block; font: 800 9px/1 var(--mono, ui-monospace, monospace); font-style: normal; letter-spacing: .06em; text-transform: uppercase; padding: 3px 5px; margin-left: 4px; border-radius: 4px; color: #1a1400; background: #f0b90b; vertical-align: 1px; white-space: nowrap; }
 .bnAcct { margin-top: 8px; border-top: 1px dashed rgba(240, 185, 11, .35); padding-top: 6px; }
+
+/* ---------- time machine: the signal card, the signal chooser, the lit "go on" button ---------- */
+.tmeSig.dot::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; }   /* an easier target than 7 px */
+#tmeSigTip { position: absolute; z-index: 9; width: 300px; max-width: calc(100% - 12px); padding: 9px 11px 8px; border-radius: 10px; background: #0A1626; border: 1px solid rgba(126,156,224,.35); box-shadow: 0 10px 30px rgba(0,0,0,.55); color: #E6EEFF; font: 500 12px/1.4 Inter, sans-serif; pointer-events: none; }
+#tmeSigTip[hidden] { display: none; }
+#tmeSigTip .hd { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; } #tmeSigTip .hd span { margin-left: auto; color: #9FB0D0; font: 500 11px 'JetBrains Mono', monospace; }
+#tmeSigTip .hd b { font-size: 12.5px; } #tmeSigTip .up { color: #5BF0AE; } #tmeSigTip .dn { color: #FF8C98; }
+#tmeSigTip .row { display: flex; gap: 8px; padding: 5px 0; border-top: 1px solid rgba(126,156,224,.14); }
+#tmeSigTip .row i { flex: none; min-width: 38px; height: 18px; padding: 0 4px; border-radius: 4px; font: 700 10px/18px 'JetBrains Mono', monospace; font-style: normal; text-align: center; color: #04121A; }
+#tmeSigTip .row i.up { background: #3DDC97; } #tmeSigTip .row i.dn { background: #FF6B7A; }
+#tmeSigTip .row b { display: block; color: #FFFFFF; font-weight: 650; } #tmeSigTip .row span { display: block; color: #B9C7E3; font-size: 11.5px; }
+#tmeSigTip .ft { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(126,156,224,.14); color: #9FB0D0; font-size: 11px; } #tmeSigTip .ft b { color: #E6EEFF; }
+#tmeBar button.pick { padding: 0 7px; min-width: 24px; justify-content: center; }
+#tmeSigPick { position: absolute; z-index: 9; width: 360px; max-width: calc(100% - 16px); max-height: calc(100% - 60px); overflow: auto; padding: 10px 12px 12px; border-radius: 12px; background: #0A1626; border: 1px solid rgba(126,156,224,.35); box-shadow: 0 14px 36px rgba(0,0,0,.6); color: #E6EEFF; font: 500 12px/1.4 Inter, sans-serif; animation: tmPop .14s ease-out; }
+#tmeSigPick .hd { display: flex; align-items: center; gap: 8px; } #tmeSigPick .hd b { font: 700 11px 'JetBrains Mono', monospace; letter-spacing: .06em; color: #4FD8F7; margin-right: auto; }
+#tmeSigPick p { margin: 7px 0 8px; color: #B9C7E3; font-size: 11.5px; } #tmeSigPick p .up { color: #5BF0AE; } #tmeSigPick p .dn { color: #FF8C98; }
+#tmeSigPick button { cursor: pointer; font: 600 11px Inter, sans-serif; color: #B9C7E3; background: rgba(255,255,255,.04); border: 1px solid rgba(126,156,224,.25); border-radius: 7px; height: 24px; padding: 0 9px; }
+#tmeSigPick button:hover { color: #fff; border-color: rgba(79,216,247,.6); } #tmeSigPick button:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 1px; }
+#tmeSigPick .sw.on { color: #04121A; background: #3DDC97; border-color: #3DDC97; } #tmeSigPick .x { padding: 0 7px; }
+#tmeSigPick .qk { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; } #tmeSigPick .qk span { margin-left: auto; color: #9FB0D0; font-size: 11px; }
+#tmeSigPick .fam { margin-top: 8px; } #tmeSigPick .fh { height: auto; padding: 0; border: 0; background: none; color: #9FB0D0; font: 700 10.5px 'JetBrains Mono', monospace; letter-spacing: .05em; text-transform: uppercase; }
+#tmeSigPick .ch { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+#tmeSigPick .ch button { display: inline-flex; align-items: center; gap: 6px; opacity: .55; } #tmeSigPick .ch button.on { opacity: 1; color: #E6EEFF; border-color: rgba(79,216,247,.5); background: rgba(79,216,247,.1); }
+#tmeSigPick .ch i { font: 700 9.5px 'JetBrains Mono', monospace; font-style: normal; color: #4FD8F7; }
+@keyframes tmeAsk { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,215,120,0); } 30% { box-shadow: 0 0 0 4px rgba(255,215,120,.55); } }
+.tmeBtn.ask, .tmcBtn.ask { animation: tmeAsk .5s ease-out 3; border-color: #FFD778 !important; color: #FFD778 !important; }
+@media (prefers-reduced-motion: reduce) { .tmeBtn.ask, .tmcBtn.ask { animation: none; } #tmeSigPick { animation: none; } }

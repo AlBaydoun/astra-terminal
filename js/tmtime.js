@@ -19,6 +19,7 @@
 
    It only reads and draws. It places nothing, changes no order and arms nothing. */
 'use strict';
+const ProIndN = () => { try { return ProInd.SIGNALS.length; } catch(e){ return 0; } };
 const TimeMachine = window.TimeMachine = {
   LADDER: [['1m', 60], ['5m', 300], ['15m', 900], ['30m', 1800], ['1h', 3600], ['4h', 14400], ['1d', 86400]],
   SKEY: 'astra_chart_sigs', MAXB: 60000,
@@ -104,7 +105,7 @@ const TimeMachine = window.TimeMachine = {
       '<div class="tmeGrip bot" data-tmegrip="1" tabindex="0" role="separator" aria-orientation="horizontal" aria-label="Height of the candles: drag up or down, or use the arrow keys" title="Drag up or down to make the candles bigger or smaller · double-click: big or back to the usual size"></div>' +
       '<div class="tmeFilm">' + (st.loading ? '<div class="tmeMsg">Reading the candles inside it…</div>' : st.err ? '<div class="tmeMsg">' + this.esc(st.err) + '</div>' : '<canvas></canvas>') + '</div>' +
       '<div class="tmeRead" data-tmeread></div>' +
-      '<div class="tmeTip" title="Press ▶ or drag the blue playhead to watch this candle form. ← → move one step. Open this candle (Enter) turns it into a full chart with tools. The signals panel on the right follows the playhead.">▶ or drag the blue line to watch it form · ← → one step · <b>⤢ Open this candle</b> (Enter): a full chart with tools · the signals panel follows</div>';
+      '<div class="tmeTip" title="Press ▶ or drag the blue playhead to watch this candle form. ← → move one step and stop at the candle’s open and close; candle ▶ (Page Down) goes on to the next candle, ◀ candle (Page Up) to the one before. Press another candle on the chart to switch to it. Open this candle (Enter) turns it into a full chart with tools. The signals panel on the right follows the playhead.">▶ or drag the blue line to watch it form · ← → one step (they stop at the open and the close) · <b>candle ▶</b> or Page Down: the next candle · press another candle on the chart to switch to it · <b>⤢ Open this candle</b> (Enter): a full chart with tools</div>';
     this.filmApply(box, kind); this.bindTrack(box, kind); this.film(box, kind); this.paintRead(box, kind); },
   /* ---------- how tall the candles of the track are: dragged at its edge, kept per place (Charts, Replay) ---------- */
   HKEY: 'astra_tme_film', BIG: 240,
@@ -160,7 +161,7 @@ const TimeMachine = window.TimeMachine = {
       const at = ev => { const r = cv.getBoundingClientRect(), n = st.subs.length, slot = (r.width - 20) / n; return Math.max(0, Math.min(n - 1, Math.floor((ev.clientX - r.left - 10) / slot))); };
       this.setJ(kind, at(e)); const mv = ev => this.setJ(kind, at(ev)), up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up); }; cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); box.focus({ preventScroll: true }); });
     box.addEventListener('keydown', e => { const st = this.st(kind); if (!st || !st.subs || !st.subs.length || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return; const n = st.subs.length, j = st.j == null ? n - 1 : st.j;
-      if (e.key === 'ArrowLeft'){ this.stop(kind); if (st.j === 0) this.walk(kind, -1); else this.setJ(kind, Math.max(0, j - 1)); } else if (e.key === 'ArrowRight'){ this.stop(kind); if (st.j == null) this.walk(kind, 1); else this.setJ(kind, j + 1 >= n - 1 ? null : j + 1); } else if (e.key === 'Home'){ this.stop(kind); this.setJ(kind, 0); } else if (e.key === 'End'){ this.stop(kind); this.setJ(kind, null); } else if (e.key === ' '){ this.play(kind); } else if (e.key === 'Enter'){ if (typeof CandleRoom !== 'undefined') CandleRoom.open(kind); } else return;
+      if (e.key === 'ArrowLeft'){ this.stop(kind); if (st.j === 0) this.edge(kind, -1); else this.setJ(kind, Math.max(0, j - 1)); } else if (e.key === 'ArrowRight'){ this.stop(kind); if (st.j == null) this.edge(kind, 1); else this.setJ(kind, j + 1 >= n - 1 ? null : j + 1); } else if (e.key === 'PageDown'){ this.stop(kind); this.walk(kind, 1); } else if (e.key === 'PageUp'){ this.stop(kind); this.walk(kind, -1); } else if (e.key === 'Home'){ this.stop(kind); this.setJ(kind, 0); } else if (e.key === 'End'){ this.stop(kind); this.setJ(kind, null); } else if (e.key === ' '){ this.play(kind); } else if (e.key === 'Enter'){ if (typeof CandleRoom !== 'undefined') CandleRoom.open(kind); } else return;
       e.preventDefault(); e.stopPropagation(); }); },
   setJ(kind, j){ const st = this.st(kind); if (!st) return; if (j != null && (!st.subs || j >= st.subs.length - 1)) j = null; if (j === st.j && st._painted) return; st.j = j; st._painted = true; const bar = j == null ? null : this.part(st, j);
     if (kind === 'rp') this.rpPatch(bar); else this.chPatch(bar);
@@ -177,6 +178,12 @@ const TimeMachine = window.TimeMachine = {
   go(kind, d){ const st = this.st(kind); if (!st) return; this.stop(kind); if (kind === 'rp') this.rpOpen(st.k + d); else this.chOpen(st.idx + d, null, true); },
   /* on into the candle after this one, standing at its open (nothing of it shown yet); back lands on the close of the one before */
   atEnd(kind){ const st = this.st(kind); if (!st) return true; if (kind === 'rp'){ const V = typeof Replay !== 'undefined' && Replay.V; return !V || st.k >= V.P.n - 1; } return st.idx >= Chart.raw.length - 1; },
+  /* an arrow at the open or the close stays in this candle: the button that goes on is lit, and a short note says which */
+  edge(kind, d){ const R = typeof CandleRoom !== 'undefined' && CandleRoom.on && CandleRoom.el && CandleRoom.kind === kind ? CandleRoom.el : null, box = this.box(kind), bs = [];
+    if (R) bs.push(R.querySelector('[data-c="' + (d > 0 ? 'on' : 'off') + '"]')); if (box) bs.push(box.querySelector('[data-tme="' + (d > 0 ? 'next' : 'prev') + '"]'));
+    for (const b of bs) if (b){ b.classList.remove('ask'); void b.offsetWidth; b.classList.add('ask'); }
+    const now = Date.now(); if (now - (this._edgeT || 0) < 2500) return; this._edgeT = now;
+    this.toast(d > 0 ? 'The candle has closed. Press ' + (R ? 'Next candle ▶▶' : 'candle ▶') + ' (or Page Down) to go on to the next one.' : 'This is the candle\'s open. Press ' + (R ? '◀◀' : '◀ candle') + ' (or Page Up) for the candle before.', 'info'); },
   walk(kind, d, play){ const st0 = this.st(kind); if (!st0) return false;
     if (d > 0 && this.atEnd(kind)){ this.toast('This is the newest candle here: the next one has not started yet', 'info'); return false; }
     if (d < 0 && (kind === 'rp' ? st0.k <= 0 : st0.idx <= 10)){ this.toast('This is the first candle that can be opened here', 'info'); return false; }
@@ -291,6 +298,7 @@ const TimeMachine = window.TimeMachine = {
     const bg = C.replayBeginAt; C.replayBeginAt = function(){ const pick = me._pick; me._pick = false; const r = bg.apply(this, arguments); if (pick && this.replay.active) me.chOpen(this.replay.idx, null, true); return r; };
     const ui = C.updateReplayUI; C.updateReplayUI = function(){ const r = ui.apply(this, arguments); try { me.chFollow(); if (this.replay.active) me.echo('ch'); } catch(e){} return r; };
     try { C.main.timeScale().subscribeVisibleLogicalRangeChange(() => this.sigSoon()); } catch(e){}
+    try { C.main.subscribeClick(p => this.chClick(p)); } catch(e){}
     window.addEventListener('resize', () => this.sigSoon());
     setInterval(() => this.sigTick(), 1500);
     return true; },
@@ -304,6 +312,11 @@ const TimeMachine = window.TimeMachine = {
     const st = this.ch = { idx, sym: STORE.symbol, S, T0, O: c.open, full: { o: c.open, h: c.high, l: c.low, c: c.close, v: c.volume || 0 }, j: null, part: null, subs: null, why: why || null, step: this.stepFor(STORE.symbol, S, T0, keep ? prev : null) };
     C.replay.idx = idx; C.replayRender(); try { C.main.timeScale().scrollToRealTime(); } catch(e){}
     this.chStage(); this.load(st, () => { if (this.ch === st) this.chStage(); }); this.sigSoon(); },
+  /* with the time machine open, a press on another candle opens that one (not while a drawing tool or a drawing has the press) */
+  chClick(p){ const C = Chart, st = this.ch; if (!st || !p || !p.point || this._pick || !C.replay.active || C.replay.selecting || C.replay.playing) return;
+    try { if (typeof Draw !== 'undefined' && (Draw.tool || Draw.hitTest(p.point.x, p.point.y) >= 0)) return; } catch(e){}
+    const time = C.main.timeScale().coordinateToTime(p.point.x); if (time == null) return; const idx = C.raw.findIndex(c => c.time >= time); if (idx < 10 || idx === st.idx) return;
+    this.chOpen(idx, null, true); },
   chClose(exit){ clearTimeout(this._cF); if (this._pick){ this._pick = false; try { Chart.replay.selecting = false; } catch(e){} const mw = this.$('mainWrap'); if (mw) mw.classList.remove('drawing'); } if (this.ch){ this.stop('ch'); this.ch = null; } const b = this.$('tmeCh'); if (b){ b.remove(); this.chFit(); } if (exit && typeof Chart !== 'undefined' && Chart.replay.active) Chart.replayExit(); this.sigSoon(); this.echo('ch'); },
   chFollow(){ const st = this.ch, C = Chart; if (!st || !C.replay.active || C.replay.idx === st.idx) return; st.part = null; clearTimeout(this._cF); if (C.replay.playing) return; const k = C.replay.idx; this._cF = setTimeout(() => { if (this.ch && C.replay.active && C.replay.idx === k && !C.replay.playing) this.chOpen(k, null, true); }, 300); },
   chStage(){ const wrap = this.$('mainWrap'); if (!wrap) return; let box = this.$('tmeCh'); if (!this.ch && !this._pick){ if (box){ box.remove(); this.chFit(); } return; }
@@ -317,13 +330,15 @@ const TimeMachine = window.TimeMachine = {
   bar(){ const wrap = this.$('mainWrap'); if (!wrap) return; let el = this.$('tmeBar');
     if (!el){ el = document.createElement('div'); el.id = 'tmeBar'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Time machine and signals');
       el.innerHTML = '<button type="button" data-tmb="time">' + this.ICON.replace('<svg ', '<svg width="13" height="13" ') + '<span>Time machine</span></button>' +
-        '<button type="button" data-tmb="sig"><i aria-hidden="true"></i><span>Signals</span></button>';
-      el.addEventListener('click', e => { const b = e.target.closest('[data-tmb]'); if (!b) return; e.preventDefault(); e.stopPropagation(); if (b.dataset.tmb === 'sig') this.sigSet(!this.sigOn()); else if (this.ch || this._pick){ this.chClose(true); this.tools(); } else this.startPick(); });
+        '<button type="button" data-tmb="sig"><i aria-hidden="true"></i><span>Signals</span></button>' +
+        '<button type="button" data-tmb="pick" class="pick" aria-label="Choose which signals are drawn" title="Choose which signals are drawn on the chart">▾</button>';
+      el.addEventListener('click', e => { const b = e.target.closest('[data-tmb]'); if (!b) return; e.preventDefault(); e.stopPropagation(); if (b.dataset.tmb === 'sig') this.sigSet(!this.sigOn()); else if (b.dataset.tmb === 'pick') this.pickOpen(!this.$('tmeSigPick')); else if (this.ch || this._pick){ this.chClose(true); this.tools(); } else this.startPick(); });
       for (const ev of ['mousedown', 'dblclick', 'pointerdown']) el.addEventListener(ev, e => e.stopPropagation()); wrap.appendChild(el); }
     else if (el.parentNode !== wrap) wrap.appendChild(el);
-    const t = el.firstChild, g = el.lastChild, on = !!(this.ch || this._pick), sg = this.sigOn(); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on); g.classList.toggle('on', sg); g.setAttribute('aria-pressed', sg);
+    const t = el.querySelector('[data-tmb="time"]'), g = el.querySelector('[data-tmb="sig"]'), on = !!(this.ch || this._pick), sg = this.sigOn(); if (!t || !g) return;
+    const pk = el.querySelector('[data-tmb="pick"]'); if (pk){ const offN = this.sigOff().size; pk.classList.toggle('on', !!this.$('tmeSigPick')); pk.textContent = offN ? '▾ ' + (ProIndN() - offN) : '▾'; } t.classList.toggle('on', on); t.setAttribute('aria-pressed', on); g.classList.toggle('on', sg); g.setAttribute('aria-pressed', sg);
     t.title = on ? 'The time machine is on. Press to leave it and come back to now.' : 'Time machine: press, then press a candle. The chart goes back to it, and you can play the inside of that candle.';
-    g.title = sg ? 'The signals are drawn above and below the candles. Press to hide them.' : 'Draw the signals of the Signals tab above and below the candles (press one to go back to its candle).';
+    g.title = sg ? 'The signal marks are drawn above and below the candles (green under a candle: pointing up, red over it: pointing down). Press to hide them; ▾ chooses which.' : 'Draw the one-off signals (the Signals tab\'s Fresh signals) above and below the candles. Press one to go back to its candle.';
     /* on the row of the price readout when there is room beside it, else one row down */
     const a = wrap.getBoundingClientRect(), r = el.getBoundingClientRect(); let top = 6; if (el.offsetWidth) for (const id of ['legend', 'replayBar']){ const o = this.$(id); if (!o || o.offsetParent === null) continue; const l = o.getBoundingClientRect(); if (!l.width || !l.height) continue; if (id === 'legend') top = Math.max(top, Math.round(l.top - a.top)); if (l.right + 10 > r.left && l.left < r.right) top = Math.max(top, Math.round(l.bottom - a.top) + 3); }
     const tp = top + 'px'; if (el.style.top !== tp) el.style.top = tp; },
@@ -352,18 +367,55 @@ const TimeMachine = window.TimeMachine = {
     this._sk = key; this._sd = { v, at }; return this._sd; },
   sigLayer(){ const wrap = this.$('mainWrap'), mc = this.$('mainChart'); if (!wrap || !mc) return null; let el = this.$('tmeSigs'); if (!el){ el = document.createElement('div'); el.id = 'tmeSigs'; wrap.appendChild(el);
       el.addEventListener('click', e => { const b = e.target.closest('[data-tmei]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const i = +b.dataset.tmei, d = this._sd && this._sd.at.get(i); this.chOpen(i, d || null); });
-      el.addEventListener('mousedown', e => { if (e.target.closest('[data-tmei]')) e.stopPropagation(); }); }
+      el.addEventListener('mousedown', e => { if (e.target.closest('[data-tmei]')) e.stopPropagation(); });
+      el.addEventListener('mouseover', e => { const b = e.target.closest('[data-tmei]'); if (b) this.tipShow(b); });
+      el.addEventListener('mouseout', e => { const b = e.target.closest('[data-tmei]'); if (b && !(e.relatedTarget && b.contains(e.relatedTarget))) this.tipHide(); });
+      el.addEventListener('focusin', e => { const b = e.target.closest('[data-tmei]'); if (b) this.tipShow(b); }); el.addEventListener('focusout', () => this.tipHide()); }
     const a = wrap.getBoundingClientRect(), b = mc.getBoundingClientRect(); el.style.left = (b.left - a.left) + 'px'; el.style.top = (b.top - a.top) + 'px'; el.style.width = b.width + 'px'; el.style.height = b.height + 'px'; return el; },
   sigLayout(){ if (typeof Chart === 'undefined' || !Chart.main || !Chart.priceSeries || typeof ProInd === 'undefined') return; const el = this.sigLayer(); if (!el) return;
-    if (!this.sigOn()){ el.innerHTML = ''; this._sh = ''; return; }
+    if (!this.sigOn()){ el.innerHTML = ''; this._sh = ''; this.tipHide(); return; }
     const D = this.sigData(); if (!D){ el.innerHTML = ''; return; } const ts = Chart.main.timeScale(), lr = ts.getVisibleLogicalRange(); if (!lr){ el.innerHTML = ''; return; }
     const w = (ts.width && ts.width()) || el.clientWidth - 60, i0 = Math.max(0, Math.floor(lr.from)), i1 = Math.min(D.v.length - 1, Math.ceil(lr.to)), span = i1 - i0 + 1, gap = span > 1 ? Math.abs((ts.logicalToCoordinate(i1) || 0) - (ts.logicalToCoordinate(i0) || 0)) / (span - 1) : 30, dots = gap < 11, max = gap >= 26 ? 3 : 1, out = [];
-    for (let i = i0; i <= i1; i++){ const list = D.at.get(i); if (!list) continue; const x = ts.logicalToCoordinate(i); if (x == null || x < 4 || x > w - 4) continue; const bar = D.v[i];
+    const off = this.sigOff(); for (let i = i0; i <= i1; i++){ const all = D.at.get(i), list = all && (off.size ? all.filter(s => !off.has(s.id)) : all); if (!list || !list.length) continue; const x = ts.logicalToCoordinate(i); if (x == null || x < 4 || x > w - 4) continue; const bar = D.v[i];
       for (const side of [1, -1]){ const L = list.filter(s => s.dir === side); if (!L.length) continue; const y0 = Chart.priceSeries.priceToCoordinate(side > 0 ? bar.low : bar.high); if (y0 == null) continue;
-        if (dots){ const y = side > 0 ? y0 + 7 : y0 - 7; out.push('<button type="button" class="tmeSig dot ' + (side > 0 ? 'up' : 'dn') + (this.ch && this.ch.idx === i ? ' cur' : '') + '" style="left:' + x.toFixed(1) + 'px;top:' + y.toFixed(1) + 'px" data-tmei="' + i + '" title="' + this.esc(L.map(s => s.name).join(', ') + (side > 0 ? ' ▲' : ' ▼') + '. Press to go back to this candle.') + '"></button>'); continue; }
-        L.slice(0, max).forEach((s, m) => { const y = side > 0 ? y0 + 12 + m * 15 : y0 - 12 - m * 15; out.push('<button type="button" class="tmeSig ' + (side > 0 ? 'up' : 'dn') + (this.ch && this.ch.idx === i ? ' cur' : '') + '" style="left:' + x.toFixed(1) + 'px;top:' + y.toFixed(1) + 'px" data-tmei="' + i + '" title="' + this.esc(s.name + (side > 0 ? ' ▲' : ' ▼') + ' — ' + s.how + '. Press to go back to this candle.') + '">' + this.esc(this.CODE[s.id] || s.id) + '</button>'); });
-        if (L.length > max){ const y = side > 0 ? y0 + 12 + max * 15 : y0 - 12 - max * 15; out.push('<button type="button" class="tmeSig more ' + (side > 0 ? 'up' : 'dn') + '" style="left:' + x.toFixed(1) + 'px;top:' + y.toFixed(1) + 'px" data-tmei="' + i + '" title="' + this.esc(L.slice(max).map(s => s.name).join(', ')) + '">+' + (L.length - max) + '</button>'); } } }
-    const html = out.join(''); if (html !== this._sh || !el.innerHTML){ this._sh = html; el.innerHTML = html; } },
+        if (dots){ const y = side > 0 ? y0 + 7 : y0 - 7; out.push('<button type="button" class="tmeSig dot ' + (side > 0 ? 'up' : 'dn') + (this.ch && this.ch.idx === i ? ' cur' : '') + '" style="left:' + x.toFixed(1) + 'px;top:' + y.toFixed(1) + 'px" data-tmei="' + i + '" data-side="' + side + '" aria-label="' + this.esc(L.map(s => s.name).join(', ') + (side > 0 ? ', pointing up' : ', pointing down')) + '"></button>'); continue; }
+        L.slice(0, max).forEach((s, m) => { const y = side > 0 ? y0 + 12 + m * 15 : y0 - 12 - m * 15; out.push('<button type="button" class="tmeSig ' + (side > 0 ? 'up' : 'dn') + (this.ch && this.ch.idx === i ? ' cur' : '') + '" style="left:' + x.toFixed(1) + 'px;top:' + y.toFixed(1) + 'px" data-tmei="' + i + '" data-side="' + side + '" aria-label="' + this.esc(s.name + (side > 0 ? ', pointing up' : ', pointing down')) + '">' + this.esc(this.CODE[s.id] || s.id) + '</button>'); });
+        if (L.length > max){ const y = side > 0 ? y0 + 12 + max * 15 : y0 - 12 - max * 15; out.push('<button type="button" class="tmeSig more ' + (side > 0 ? 'up' : 'dn') + '" style="left:' + x.toFixed(1) + 'px;top:' + y.toFixed(1) + 'px" data-tmei="' + i + '" data-side="' + side + '" aria-label="' + this.esc(L.slice(max).map(s => s.name).join(', ')) + '">+' + (L.length - max) + '</button>'); } } }
+    const html = out.join(''); if (html !== this._sh || !el.innerHTML){ this._sh = html; el.innerHTML = html; if (this._tipB && !this._tipB.isConnected) this.tipHide(); } },
+  /* the card shown on a signal mark: every signal on that side of that candle, what it reads, and where they are set */
+  FAMN: { trend: 'Trend', structure: 'Structure', reversal: 'Turning points', breakout: 'Breakout', model: 'Model' },
+  tipShow(b){ const D = this._sd, wrap = this.$('mainWrap'); if (!D || !wrap) return; const i = +b.dataset.tmei, side = +b.dataset.side || 0, off = this.sigOff(), bar = D.v[i];
+    const L = (D.at.get(i) || []).filter(s => (!side || s.dir === side) && !off.has(s.id)); if (!L.length || !bar) return this.tipHide();
+    let el = this.$('tmeSigTip'); if (!el){ el = document.createElement('div'); el.id = 'tmeSigTip'; el.setAttribute('role', 'tooltip'); wrap.appendChild(el); }
+    const fam = id => { const S = (typeof ProInd !== 'undefined' && ProInd.SIGNALS || []).find(x => x.id === id); return S ? this.FAMN[S.family] || S.family : ''; }, when = this.day(STORE.symbol, bar.rawTime != null ? bar.rawTime : bar.time, tfSeconds(STORE.tf));
+    el.innerHTML = '<div class="hd"><b class="' + (side > 0 ? 'up' : 'dn') + '">' + (side > 0 ? '▲ Pointing up' : '▼ Pointing down') + '</b><span>' + this.esc(when) + '</span></div>' +
+      L.map(s => '<div class="row"><i class="' + (s.dir > 0 ? 'up' : 'dn') + '">' + this.esc(this.CODE[s.id] || s.id) + '</i><div><b>' + this.esc(s.name) + '</b><span>' + this.esc(s.how) + (fam(s.id) ? ' · ' + this.esc(fam(s.id)) : '') + '</span></div></div>').join('') +
+      '<div class="ft">One-off signals read from this chart, the same as the Signals tab’s <b>Fresh signals</b>. Press the mark: the chart goes back to this candle. <b>▾</b> beside <b>Signals</b> (top right) chooses which are drawn; <b>Signals</b> turns them all off.</div>';
+    el.hidden = false; this._tipB = b; const a = wrap.getBoundingClientRect(), r = b.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, cx = r.left + r.width / 2 - a.left;
+    let x = cx + 14; if (x + w > a.width - 8) x = cx - 14 - w; x = Math.max(6, x); let y = side > 0 ? r.bottom - a.top + 8 : r.top - a.top - h - 8; if (y + h > a.height - 6) y = r.top - a.top - h - 8; if (y < 6) y = Math.min(a.height - h - 6, r.bottom - a.top + 8); y = Math.max(6, y);
+    el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px'; },
+  tipHide(){ this._tipB = null; const el = this.$('tmeSigTip'); if (el) el.hidden = true; },
+  /* which signals are drawn: every one unless switched off here (remembered) */
+  OKEY: 'astra_tme_sigoff',
+  sigOff(){ if (this._off) return this._off; let a = []; try { a = JSON.parse(localStorage.getItem(this.OKEY) || '[]'); } catch(e){} return this._off = new Set(Array.isArray(a) ? a : []); },
+  sigOffSet(set){ this._off = new Set(set); try { localStorage.setItem(this.OKEY, JSON.stringify([...this._off])); } catch(e){} this._sh = ''; this.tipHide(); this.sigLayout(); this.bar(); if (this.$('tmeSigPick')) this.pickPaint(); },
+  pickOpen(on){ const wrap = this.$('mainWrap'); let el = this.$('tmeSigPick'); if (!on){ if (el) el.remove(); document.removeEventListener('pointerdown', this._pickAway, true); document.removeEventListener('keydown', this._pickKey, true); this.bar(); return; }
+    if (!wrap || typeof ProInd === 'undefined') return; if (!el){ el = document.createElement('div'); el.id = 'tmeSigPick'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Signals on the chart'); wrap.appendChild(el);
+      for (const ev of ['mousedown', 'dblclick', 'pointerdown', 'wheel']) el.addEventListener(ev, e => e.stopPropagation());
+      el.addEventListener('click', e => { const b = e.target.closest('[data-tsp]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const v = b.dataset.tsp, all = ProInd.SIGNALS.map(s => s.id), off = new Set(this.sigOff());
+        if (v === 'onoff') return void (this.sigSet(!this.sigOn()), this.pickPaint()); if (v === 'all') return this.sigOffSet([]); if (v === 'none') return this.sigOffSet(all); if (v === 'x') return this.pickOpen(false);
+        if (v.startsWith('fam:')){ const ids = ProInd.SIGNALS.filter(s => s.family === v.slice(4)).map(s => s.id), allOn = ids.every(id => !off.has(id)); ids.forEach(id => allOn ? off.add(id) : off.delete(id)); return this.sigOffSet(off); }
+        if (v.startsWith('s:')){ const id = v.slice(2); if (off.has(id)) off.delete(id); else off.add(id); if (!this.sigOn()) this.sigSet(true); return this.sigOffSet(off); } });
+      this._pickAway = e => { const p = this.$('tmeSigPick'), bar = this.$('tmeBar'); if (p && !p.contains(e.target) && !(bar && bar.contains(e.target))) this.pickOpen(false); };
+      this._pickKey = e => { if (e.key === 'Escape' && this.$('tmeSigPick')){ e.stopPropagation(); this.pickOpen(false); } };
+      document.addEventListener('pointerdown', this._pickAway, true); document.addEventListener('keydown', this._pickKey, true); }
+    this.pickPaint(); this.bar(); },
+  pickPaint(){ const el = this.$('tmeSigPick'), wrap = this.$('mainWrap'), bar = this.$('tmeBar'); if (!el || !wrap) return; const off = this.sigOff(), on = this.sigOn(), S = ProInd.SIGNALS, fams = [...new Set(S.map(s => s.family))];
+    el.innerHTML = '<div class="hd"><b>SIGNALS ON THE CHART</b><button type="button" class="sw' + (on ? ' on' : '') + '" data-tsp="onoff" aria-pressed="' + on + '">' + (on ? 'On' : 'Off') + '</button><button type="button" class="x" data-tsp="x" aria-label="Close">✕</button></div>' +
+      '<p>One-off signals read from this chart: a <b class="up">green</b> mark under a candle points up, a <b class="dn">red</b> mark over it points down. Zoomed out they are dots; zoom in to read their short names. Point at one for what it means.</p>' +
+      '<div class="qk"><button type="button" data-tsp="all">All</button><button type="button" data-tsp="none">None</button><span>' + (S.length - off.size) + ' of ' + S.length + ' drawn</span></div>' +
+      fams.map(f => { const L = S.filter(s => s.family === f); return '<div class="fam"><button type="button" class="fh" data-tsp="fam:' + f + '" title="Turn the whole group on or off">' + this.esc(this.FAMN[f] || f) + '</button><div class="ch">' + L.map(s => '<button type="button" data-tsp="s:' + s.id + '" class="' + (off.has(s.id) ? '' : 'on') + '" aria-pressed="' + !off.has(s.id) + '" title="' + this.esc(s.how) + '"><i>' + this.esc(this.CODE[s.id] || s.id) + '</i>' + this.esc(s.name) + '</button>').join('') + '</div></div>'; }).join('');
+    const a = wrap.getBoundingClientRect(), b = bar ? bar.getBoundingClientRect() : null; el.style.top = Math.round(b ? b.bottom - a.top + 6 : 36) + 'px'; el.style.right = Math.round(b ? a.right - b.right : 112) + 'px'; },
   /* the fresh signals in the Signals tab go back to their candle too */
   fresh(e){ const d = e.target.closest && e.target.closest('#sgEv > div'); if (!d || typeof Chart === 'undefined' || !Chart.raw) return; const em = d.querySelector('em'), txt = em ? em.textContent : '', m = txt.match(/(\d+)\s+candle/), ago = /this candle/.test(txt) ? 0 : m ? +m[1] : null; if (ago == null) return;
     e.preventDefault(); e.stopPropagation(); const name = (d.querySelector('b') || {}).textContent || '', dir = d.classList.contains('up') ? 1 : -1; this.chOpen(Chart.raw.length - 1 - ago, [{ name, dir, how: d.title || '' }]); },
