@@ -249,10 +249,10 @@ const Multi = {
       if (!c) continue;
       const hidden = c.cfg.visible === false;
       const vals = hidden ? '<b class="dim2">hidden</b>' : c.specs.map(sp =>
-        `<b style="color:${sp.color}">${esc(Chart.fmtInd(Chart.valueAt(sp.data, time)))}</b>`).join(' ');
+        `<b style="color:${sp.color}">${esc(Chart.fmtInd(Chart.valueAt(sp.data, time), sp.precision))}</b>`).join(' ');
       out.push(`<span class="ilg${hidden ? ' ilgHidden' : ''}" data-mind="${def.id}" data-mcell="${cell.i}" title="Click to edit ${esc(def.label)}">` +
         `<i style="color:${c.specs[0] ? c.specs[0].color : 'inherit'}">` +
-        `${esc(def.label)}${esc(Chart.paramText(def, c.cfg))}</i> ${vals}` +
+        `${esc(def.short || def.label)}${esc(Chart.paramText(def, c.cfg))}</i> ${vals}` +
         `<b class="ilgEye" data-mindeye="${def.id}" data-mcell="${cell.i}" title="${hidden ? 'Show again' : 'Hide for now'}">${hidden ? '◌' : '◉'}</b>` +
         `<b class="ilgX" data-mindoff="${def.id}" data-mcell="${cell.i}" title="Remove from this chart">×</b></span>`);
     }

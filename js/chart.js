@@ -786,17 +786,39 @@ const Chart = {
     return data[lo].value;
   },
 
-  fmtInd(x){
+  /* prec = the decimals the indicator itself declares (its axis uses the same), used as a cap so
+     an RSI reads 45.12 rather than 45.123 and a yearly volatility 59.5 rather than 59.520 */
+  fmtInd(x, prec){
     if (x == null || isNaN(x)) return '—';
     const a = Math.abs(x);
     if (a >= 1e6) return fmtNum(x);
-    if (a >= 100) return x.toFixed(2);
-    if (a >= 1) return x.toFixed(3);
-    return x.toFixed(5).replace(/0+$/, '').replace(/\.$/, '');
+    const d = a >= 100 ? 2 : a >= 1 ? 3 : 5, p = typeof prec === 'number' && prec >= 0 ? Math.min(d, prec) : d;
+    const s = a >= 1 ? x.toFixed(p) : x.toFixed(p).replace(/0+$/, '').replace(/\.$/, '');
+    return s === '-0' ? '0' : s;
+  },
+
+  /* the reading in words beside an indicator's value (js/indread.js): its own lines at the candle
+     under the crosshair, or at the newest one. A line drawn on one side only (SuperTrend) counts
+     as absent on a candle where it has no point. */
+  indRead(def, here, time){
+    const fn = def.read || (typeof IND_READ !== 'undefined' && IND_READ[def.id]);
+    if (typeof fn !== 'function' || !here || !here.specs) return null;
+    try {
+      const v = this._lgView || this.view(); if (!v.length) return null;
+      const at = (d, t) => { let lo = 0, hi = d.length - 1; if (!d.length || t < d[0].time) return -1; if (t >= d[hi].time) return hi;
+        while (hi - lo > 1){ const m = (lo + hi) >> 1; if (d[m].time <= t) lo = m; else hi = m; } return lo; };
+      const bi = time == null ? v.length - 1 : at(v, time); if (bi < 0) return null; const bt = v[bi].time;
+      const S = {}; for (const sp of here.specs) if (sp.data && sp.data.length && !(sp.key in S)) S[sp.key] = sp.data;
+      const pt = (k, back) => { const d = S[k]; if (!d) return null; const i = at(d, bt); if (i < 0 || d[i].time !== bt) return null; const j = i - (back || 0); return j >= 0 ? d[j] : null; };
+      const val = (k, back) => { const p = pt(k, back); return p && p.value != null && p.value === p.value ? p.value : null; };
+      const R = { v: k => val(k, 0), p: (k, b) => val(k, b), raw: k => pt(k, 0), close: v[bi].close, bar: b => v[bi - (b || 0)] || null, cfg: here.cfg, tf: STORE.tf };
+      const r = fn(R); return r && r[0] ? r : null;
+    } catch(e){ return null; }
   },
 
   legendFor(target, time){
     const out = [];
+    this._lgView = this.view();
     for (const def of INDS){
       const c = this.specCache[def.id];
       if (!c) continue;
@@ -806,11 +828,13 @@ const Chart = {
       const hidden = this.hiddenIn(c.cfg, target);
       const here = (c.byTarget && c.byTarget[target]) || { cfg: this.cfgFor(c.cfg, target), specs: c.specs };
       const own = this.hasOwnSettings(c.cfg, target);
-      const vals = hidden ? '<b class="dim2">hidden</b>' : here.specs.map(sp =>
-        `<b style="color:${sp.color}">${esc(this.fmtInd(this.valueAt(sp.data, time)))}</b>`).join(' ');
+      const rd = hidden ? null : this.indRead(def, here, time);
+      const vals = (hidden ? '<b class="dim2">hidden</b>' : here.specs.map(sp =>
+        `<b style="color:${sp.color}">${esc(this.fmtInd(this.valueAt(sp.data, time), sp.precision))}</b>`).join(' ')) +
+        (rd ? ` <em class="ilgRead ${rd[1] || 'flat'}" title="What the reading means at this candle (a description, not a signal to trade)">${esc(rd[0])}</em>` : '');
       out.push(`<span class="ilg${hidden ? ' ilgHidden' : ''}" data-ind="${def.id}" data-indwin="${target}" title="Click to edit ${esc(def.label)}${own ? ' — this window has its own settings' : ''}">` +
         `<i style="color:${here.specs[0] ? here.specs[0].color : 'inherit'}">` +
-        `${esc(def.label)}${esc(this.paramText(def, here.cfg))}${own ? '<u class="ilgOwn" title="Own settings in this window">*</u>' : ''}</i> ${vals}` +
+        `${esc(def.short || def.label)}${esc(this.paramText(def, here.cfg))}${own ? '<u class="ilgOwn" title="Own settings in this window">*</u>' : ''}</i> ${vals}` +
         `<b class="ilgEye" data-indeye="${def.id}" data-indwin="${target}" title="${hidden ? 'Show again here' : 'Hide here for now (keeps its settings)'}">${hidden ? '◌' : '◉'}</b>` +
         `<b class="ilgX" data-indoff="${def.id}" data-indwin="${target}" title="Remove from this window">×</b></span>`);
     }
@@ -1050,7 +1074,7 @@ const Chart = {
   onKline(d){
     const k = d.k;
     if (!k || !this.raw.length) return;
-    let c = { rawTime: k.t / 1000, time: k.t / 1000 + TZ_OFF, open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v, quoteVol: +k.q };
+    let c = { rawTime: k.t / 1000, time: k.t / 1000 + TZ_OFF, open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v, quoteVol: +k.q, takerBuy: k.V != null ? +k.V : undefined };
     /* fold the 1-second stream into the running 30-second candle.
        Each second can be re-sent while it is still open, so volumes are kept
        per second and summed — never added twice. */
@@ -1059,21 +1083,22 @@ const Chart = {
       const slot = Math.floor(sec / 30) * 30;
       const last = this.raw[this.raw.length - 1];
       if (!this._fold || this._fold.slot !== slot)
-        this._fold = { slot, open: c.open, high: c.high, low: c.low, secs: {}, qsecs: {} };
+        this._fold = { slot, open: c.open, high: c.high, low: c.low, secs: {}, qsecs: {}, tsecs: {} };
       if (last && last.rawTime === slot && this._fold.slot === slot){
         this._fold.high = Math.max(this._fold.high, c.high);
         this._fold.low = Math.min(this._fold.low, c.low);
       }
       this._fold.secs[sec] = c.volume;
       this._fold.qsecs[sec] = c.quoteVol;
-      let vol = 0, qvol = 0;
-      for (const s in this._fold.secs){ vol += this._fold.secs[s]; qvol += this._fold.qsecs[s]; }
+      this._fold.tsecs[sec] = c.takerBuy;
+      let vol = 0, qvol = 0, tb = 0;
+      for (const s in this._fold.secs){ vol += this._fold.secs[s]; qvol += this._fold.qsecs[s]; tb += this._fold.tsecs[s] || 0; }
       c = {
         rawTime: slot, time: slot + TZ_OFF,
         open: this._fold.open,
         high: Math.max(this._fold.high, c.high),
         low: Math.min(this._fold.low, c.low),
-        close: c.close, volume: vol, quoteVol: qvol,
+        close: c.close, volume: vol, quoteVol: qvol, takerBuy: c.takerBuy != null ? tb : undefined,
       };
       this._fold.high = c.high; this._fold.low = c.low;
     }

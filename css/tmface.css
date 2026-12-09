@@ -3143,3 +3143,12 @@ html[data-face="tm"] #tmDock { padding-bottom: 38px; }
 @keyframes tmeAsk { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,215,120,0); } 30% { box-shadow: 0 0 0 4px rgba(255,215,120,.55); } }
 .tmeBtn.ask, .tmcBtn.ask { animation: tmeAsk .5s ease-out 3; border-color: #FFD778 !important; color: #FFD778 !important; }
 @media (prefers-reduced-motion: reduce) { .tmeBtn.ask, .tmcBtn.ask { animation: none; } #tmeSigPick { animation: none; } }
+
+/* ---------- the reading in words beside an indicator's value (js/indread.js) ---------- */
+.ilg .ilgRead { display: inline-block; margin-left: 5px; padding: 0 6px; border-radius: 9px; font: 600 9.5px/15px Inter, system-ui, sans-serif; font-style: normal; letter-spacing: .01em; vertical-align: 1px; white-space: nowrap; border: 1px solid transparent; }
+.ilg .ilgRead.up { color: #5BF0AE; background: rgba(61,220,151,.13); border-color: rgba(61,220,151,.32); }
+.ilg .ilgRead.dn { color: #FF8C98; background: rgba(255,107,122,.13); border-color: rgba(255,107,122,.32); }
+.ilg .ilgRead.hot { color: #FFC867; background: rgba(255,182,72,.14); border-color: rgba(255,182,72,.38); }
+.ilg .ilgRead.cool { color: #8FD8FF; background: rgba(79,216,247,.11); border-color: rgba(79,216,247,.3); }
+.ilg .ilgRead.flat { color: #A9B6D3; background: rgba(169,182,211,.09); border-color: rgba(169,182,211,.2); }
+[data-theme="light"] .ilg .ilgRead.up { color: #0E7A4F; } [data-theme="light"] .ilg .ilgRead.dn { color: #B4202F; } [data-theme="light"] .ilg .ilgRead.hot { color: #8A5A00; } [data-theme="light"] .ilg .ilgRead.cool { color: #0B6F95; } [data-theme="light"] .ilg .ilgRead.flat { color: #4B5876; }

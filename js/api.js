@@ -42,6 +42,7 @@ const API = {
       time: k[0] / 1000 + TZ_OFF,
       open: +k[1], high: +k[2], low: +k[3], close: +k[4],
       volume: +k[5], quoteVol: +k[7],
+      takerBuy: +k[9],   /* the part of the volume bought at market (Binance reports it per candle): volume delta */
     }));
   },
 
@@ -59,22 +60,22 @@ const API = {
       if (raw.length < 1000) break;
     }
     const flat = [].concat(...chunks).map(k => ({
-      t: k[0] / 1000, o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5], q: +k[7],
+      t: k[0] / 1000, o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5], q: +k[7], tb: +k[9],
     }));
     if (bucket === 1)
-      return flat.map(k => ({ rawTime: k.t, time: k.t + TZ_OFF, open: k.o, high: k.h, low: k.l, close: k.c, volume: k.v, quoteVol: k.q }));
+      return flat.map(k => ({ rawTime: k.t, time: k.t + TZ_OFF, open: k.o, high: k.h, low: k.l, close: k.c, volume: k.v, quoteVol: k.q, takerBuy: k.tb }));
     const out = [];
     let cur = null, slot = -1;
     for (const k of flat){
       const s = Math.floor(k.t / bucket) * bucket;
       if (s !== slot){
         if (cur) out.push(cur);
-        cur = { rawTime: s, time: s + TZ_OFF, open: k.o, high: k.h, low: k.l, close: k.c, volume: k.v, quoteVol: k.q };
+        cur = { rawTime: s, time: s + TZ_OFF, open: k.o, high: k.h, low: k.l, close: k.c, volume: k.v, quoteVol: k.q, takerBuy: k.tb };
         slot = s;
       } else {
         cur.high = Math.max(cur.high, k.h);
         cur.low = Math.min(cur.low, k.l);
-        cur.close = k.c; cur.volume += k.v; cur.quoteVol += k.q;
+        cur.close = k.c; cur.volume += k.v; cur.quoteVol += k.q; cur.takerBuy += k.tb;
       }
     }
     if (cur) out.push(cur);
