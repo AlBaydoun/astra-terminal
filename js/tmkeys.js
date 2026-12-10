@@ -32,7 +32,7 @@ const TmKeys = {
     'Escape': 'it closes things', 'Space': 'it presses the button in focus',
   },
   LABEL: { tmPenBtn: 'Pen: draw on the chart', tmEntryBtn: 'From entry: what a trade from a candle would have done', tmStudioBtn: 'Studio view of this chart',
-    tmLinesBtn: 'Trade lines: hide / show', tmCleanBtn: 'Clean: only the candles', tmMarkBtn: 'Put a mark', tmMagicBtn: 'Magic pen', tmMarkList: 'My marks' },
+    tmLinesBtn: 'Trade lines: hide / show', tmCleanBtn: 'Clean: only the candles', tmBareBtn: 'Only chart: clear this chart to zero', tmMarkBtn: 'Put a mark', tmMagicBtn: 'Magic pen', tmMarkList: 'My marks' },
   map: null, capture: null, grp: 'all', _cat: null, _catT: 0,
 
   $(id){ return document.getElementById(id); },

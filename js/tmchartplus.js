@@ -32,6 +32,7 @@ const ChartPlus = window.ChartPlus = {
     entry: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M8 7h8v10H8zM4 8h3M4 12h3M4 16h3"/></svg>',
     lines: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7h18M3 12h18" stroke-dasharray="3 3"/><path d="M3 17h18"/></svg>',
     clean: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6v12M12 4v16M17 8v8"/><path d="M5.5 9h3M10.5 7h3M15.5 10h3"/></svg>',
+    bare: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M10 7v10M14 9v6" stroke-width="1.6"/><rect x="8.7" y="9.5" width="2.6" height="5" rx=".5" fill="currentColor" stroke="none"/><rect x="12.7" y="10.5" width="2.6" height="3" rx=".5" fill="currentColor" stroke="none"/></svg>',
     studio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M8 9v11M11 14l2-2 2 3 2-2"/></svg>' },
 
   init(){ if (this._init) return; const bar = this.$('tmMarkBar'), host = this.$('mainWrap'); if (!bar || !host || typeof Draw === 'undefined' || typeof Chart === 'undefined') return false; this._init = true;
@@ -45,7 +46,9 @@ const ChartPlus = window.ChartPlus = {
     mk('tmLinesBtn', this.ICON.lines, 'Lines', 'Make the entry, stop and target lines invisible; their labels on the left stay');
     const lc = document.createElement('button'); lc.type = 'button'; lc.id = 'tmLinesCar'; lc.title = 'The open positions on the chart, your way: each line, zone, label, glowing point and its box'; lc.setAttribute('aria-label', 'Settings of the positions on the chart'); lc.textContent = '▾'; bar.appendChild(lc);
     mk('tmCleanBtn', this.ICON.clean, 'Clean', 'Only the candles: every indicator, label, drawing, line and panel is hidden until you press again (Esc too)');
-    this.posLines();
+    mk('tmBareBtn', this.ICON.bare, 'Only chart', '');
+    const bc = document.createElement('button'); bc.type = 'button'; bc.id = 'tmBareCar'; bc.title = 'Only chart: what it took off this chart, and bringing each part back'; bc.setAttribute('aria-label', 'What Only chart took off this chart'); bc.setAttribute('aria-haspopup', 'dialog'); bc.textContent = '▾'; bar.appendChild(bc);
+    this.posLines(); this.bareInit();
     bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
       if (b.id === 'tmPenBtn') this.setMode(this.mode === 'pen' ? '' : 'pen');
       else if (b.id === 'tmPenCar'){ if (typeof Ink !== 'undefined') Ink.menu(b, cur => { if (Ink.isMagic(cur.pen)){ this.setMode(''); const m = this.$('tmMagicBtn'); if (m && !m.classList.contains('on')) m.click(); } else this.setMode('pen'); }); }
@@ -54,6 +57,8 @@ const ChartPlus = window.ChartPlus = {
       else if (b.id === 'tmLinesBtn') this.setLines(!this.linesHidden());
       else if (b.id === 'tmLinesCar'){ if (typeof PosLook !== 'undefined') PosLook.toggleCard(b); }
       else if (b.id === 'tmCleanBtn') this.setClean(!this.clean);
+      else if (b.id === 'tmBareBtn') this.bareClear();
+      else if (b.id === 'tmBareCar') this.bareMenu(b);
       else if (b.id === 'tmMagicBtn' && this.mode) this.setMode(''); });
     /* the layer for pen strokes and the From-entry marks */
     const cv = document.createElement('canvas'); cv.id = 'tmPenCv'; host.appendChild(cv); this.cv = cv;
@@ -83,7 +88,7 @@ const ChartPlus = window.ChartPlus = {
     /* invisible lines: the chart's own drawing goes through a stand-in that leaves out the long lines and the shaded zones */
     P.draw = ctx => { P._cpLbl = []; if (!this.on()) return draw(ctx); return draw(this.noLines(ctx)); };
     /* a press on a glowing point (js/tmposlook.js) names its trade and level itself; a visible line is pressed where it is drawn; an invisible one through its label */
-    P.hit = (x, y) => { if (!this.on()) return hit(x, y); const PL = typeof PosLook !== 'undefined' ? PosLook : null; if (PL && PL._grab) return PL._grab;
+    P.hit = (x, y) => { if (!this.on()) return hit(x, y); if (this.bareHides('trades')) return null;   /* taken off by Only chart: an unseen stop or target cannot be dragged */ const PL = typeof PosLook !== 'undefined' ? PosLook : null; if (PL && PL._grab) return PL._grab;
       const h = hit(x, y); if (h && (PL ? PL.lineVisible(h.which === 'sl' ? 'S' : 'T') : !this.linesHidden())) return h; const b = (P._cpLbl || []).find(q => /^(SL|TP) /.test(q.text) && x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h); return b ? hit(x, b.ly) : null; };
     /* the broker's clock for a date, as the Replay uses it: learning it from the newest candle comes out an hour short in
        the second half of every hour on a 1-hour chart, which drew a position one hour away from where it opened */
@@ -174,6 +179,161 @@ const ChartPlus = window.ChartPlus = {
     for (const k of Object.keys(Chart.cmpSeries || {})) hide(Chart.cmpSeries[k]);
     for (const k of Object.keys(Chart.panes || {})){ const el = Chart.panes[k] && Chart.panes[k].el; if (el && el.style.display !== 'none'){ el.style.display = 'none'; this._panes.push(el); window.dispatchEvent(new Event('resize')); } }
     const ps = Chart.priceSeries; if (ps && !ps._cpClean){ ps._cpClean = true; const o = ps.setMarkers.bind(ps); ps.setMarkers = m => o(this.clean ? [] : m); } try { if (ps) ps.setMarkers([]); } catch(e){} },
+  /* ---------- Only chart: this one chart, cleared to zero ----------
+     Clean is a look: everything is hidden while it is on, and back when it is off. Only chart CLEARS this chart, so it
+     starts from nothing but its candles: it takes off its indicators and compared markets (they are this chart's own:
+     an extra screen or a chart window keeps its own list, see js/config.js) and hides, on this chart alone, the layers
+     every chart shares: signals, open trades, your drawings, the price readout and the overlays switched on in Layers.
+     What you add afterwards shows as usual, here only. Pressing it again clears it again. ▾ beside it holds the rest:
+     a tick per part to show it again, Back to how it was (exactly as before the first clear or copy), and Copy from
+     another chart (its indicators with their settings, its candle type and what it shows). It all stays after a reload.
+     Nothing here places, closes or changes an order, deletes a drawing, and an open trade it hides cannot be dragged. */
+  PARTS: [['draw', 'Your drawings', 'lines you drew, pen strokes and marks'], ['trades', 'Open trades', 'their lines, glowing points, the trades box and ended trades'],
+    ['signals', 'Signals', 'the signal marks, Time machine and Signals'], ['legend', 'Price readout', 'the market, prices and time at the top left'], ['extras', 'X-ray and 3D', 'the X-ray inside the candles and the 3D scene over the chart']],
+  /* the overlays of Layers: the painter's name, the object that holds its switch, its name, the card it shows on the chart */
+  OVER: { autosr: ['AutoSR', 'Support and resistance'], autostruct: ['AutoStruct', 'Structure lines', 'stCard'], patterns: ['ChartPatterns', 'Chart patterns'], studio: ['Studio.overlay', 'Studio look'],
+    forecast: ['Forecast', 'Forecast', 'fcCard'], proven: ['ProvenCandles', 'Proven candles', 'pcCard'], stregime: ['StRegime', 'SuperTrend regime', 'stRegCard'], jmregime: ['JMRegime', 'Regime', 'jmRegCard'],
+    jmsignals: ['JMSignals', 'BUY / SELL signals', 'jmSigCard'], jmcheck: ['JMCheck', 'Check', 'jmChkCard'], jmmarks: ['JMMarks', 'Signal labels on the candles', 'jmMarkCard'] },
+  sfx(id){ return id && id !== 'main' ? '::t' + id : ''; },
+  myId(){ return typeof CHART_ID !== 'undefined' && CHART_ID ? CHART_ID : 'main'; },
+  BKEY(){ return 'astra_bare' + this.sfx(this.myId()); },
+  bare(){ if (!this._bare){ let s = null; try { s = JSON.parse(localStorage.getItem(this.BKEY()) || 'null'); } catch(e){}
+      s = s && typeof s === 'object' ? s : {};
+      /* saved by the first version, which kept only what it took off: that becomes the way back */
+      if (s.on && !s.snap && ((s.ind || []).length || (s.cmp || []).length)) s.snap = { ids: s.ind || [], cmp: s.cmp || [], bare: { on: false, over: [], overAt: [], show: {} } };
+      delete s.ind; delete s.cmp;
+      this._bare = Object.assign({ on: false, over: [], overAt: [], show: {}, snap: null }, s); } return this._bare; },
+  bareSave(){ try { localStorage.setItem(this.BKEY(), JSON.stringify(this.bare())); } catch(e){} },
+  bareOn(){ return !!this.bare().on; },
+  bareHides(part){ const b = this.bare(); return !!b.on && this.on() && !b.show[part]; },
+  bareMutes(k){ const b = this.bare(); if (!b.on || !this.on()) return false; if (k === 'items') return !b.show.draw; if (k === 'pos') return !b.show.trades; return (b.over || []).includes(k); },
+  overObj(n){ const g = this.OVER[n]; if (!g) return null; try { return Function('try { return ' + g[0] + ' || null; } catch(e){ return null; }')(); } catch(e){ return null; } },
+  overOn(){ return Object.keys(this.OVER).filter(n => { const o = this.overObj(n); try { return !!(o && o.cfg && o.cfg().on); } catch(e){ return false; } }); },
+  indName(id){ if (id === 'patterns') return 'Candle patterns'; if (id === 'vp') return 'Volume profile'; const d = typeof INDS !== 'undefined' ? INDS.find(x => x.id === id) : null; return d ? d.label : id; },
+  where(){ return this.myId() !== 'main' ? 'this chart' : 'the main chart'; },
+  bareInit(){
+    /* the drawing layer leaves out what is hidden here; a hidden drawing cannot be pressed; picking a drawing tool shows them again */
+    if (typeof Draw !== 'undefined' && !Draw._bareWrap){ Draw._bareWrap = true;
+      const po = Draw.paintOrder.bind(Draw); Draw.paintOrder = () => { const o = po(); return this.bare().on && this.on() ? o.filter(k => !this.bareMutes(k)) : o; };
+      const ht = Draw.hitTest.bind(Draw); Draw.hitTest = (x, y) => this.bareHides('draw') ? -1 : ht(x, y);
+      const st = Draw.setTool.bind(Draw); Draw.setTool = t => { if (t && this.bareHides('draw')) this.bareShow('draw', true, true); return st(t); }; }
+    const JM = this.overObj('jmmarks'); if (JM && JM.markers && !JM._bareWrap){ JM._bareWrap = true; const mk = JM.markers.bind(JM); JM.markers = v => this.bareMutes('jmmarks') ? [] : mk(v); }
+    /* an overlay it hid that you switch on again in Layers, on this chart, shows here again */
+    if (typeof window.lsSet === 'function' && !window.lsSet._bare){ const ls = window.lsSet, w = (k, v) => { const r = ls(k, v); try { this.bareSeen(k, v); } catch(e){} return r; }; w._bare = true; window.lsSet = w; }
+    this.bareApply(this.bareOn()); },
+  bareSeen(k, v){ const b = this.bare(); if (!b.on || !v || v.on !== true || !(b.over || []).length) return;
+    const n = b.over.find(x => { const o = this.overObj(x); return o && o.KEY === k; }); if (n) this.bareOver(n, true); },
+  /* the way back: taken once, at the first clear or copy, and kept until Back to how it was uses it */
+  bareSnap(){ const b = this.bare(); if (b.snap || typeof Chart === 'undefined') return;
+    b.snap = { set: JSON.parse(JSON.stringify(Chart.settings || {})), cmp: (Chart.compares || []).slice(), ctype: this.ctype(),
+      bare: { on: !!b.on, over: (b.over || []).slice(), overAt: (b.overAt || []).slice(), show: Object.assign({}, b.show) }, at: Date.now() }; },
+  /* the chart's type as its Chart-type list shows it: a design such as Glass is 'x:d2glass' there, while the chart itself still draws 'candles' */
+  ctype(doc){ const sel = (doc || document).getElementById('chartType'); return sel && sel.value ? sel.value : (typeof STORE !== 'undefined' ? STORE.chartType : null); },
+  setCtype(t){ const sel = this.$('chartType'); if (!t || this.ctype() === t) return;
+    if (sel && [...sel.options].some(o => o.value === t)){ sel.value = t; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+    else if (typeof App !== 'undefined' && App.setType && !/^x:/.test(t)) App.setType(t); },
+  /* kept for the desk and older callers: on = clear, off = back */
+  setBare(on){ return on ? this.bareClear() : this.bareBack(); },
+  bareClear(){ if (typeof Chart === 'undefined') return; const b = this.bare(), S = Chart.settings || {};
+    if (this.clean) this.setClean(false);
+    this.bareSnap();
+    const off = Object.keys(S).filter(k => S[k] && S[k].on); for (const k of off) S[k].on = false;
+    const cmp = (Chart.compares || []).slice();
+    Object.assign(b, { on: true, over: this.overOn(), show: {} }); b.overAt = b.over.slice(); this.bareSave();
+    if (off.length) lsSet('astra_ind', S);
+    for (const s of cmp) try { Chart.removeCompare(s); } catch(e){}
+    this.bareApply(); try { Chart.renderAll(); } catch(e){}
+    if (typeof toast === 'function') toast(this.where()[0].toUpperCase() + this.where().slice(1) + ' starts from zero: only its candles. Add the indicators you want, they show here only. ▾ beside the button: Back to how it was, or copy another chart.', 'ok');
+    this.bareMenuFill(); this.bareTell(); },
+  bareBack(){ if (typeof Chart === 'undefined') return; const b = this.bare(), s = b.snap, S = Chart.settings || {};
+    if (!s){ if (b.on){ Object.assign(b, { on: false, over: [], overAt: [], show: {} }); this.bareSave(); this.bareApply(); try { Chart.renderAll(); } catch(e){} } this.bareMenuFill(); this.bareTell(); return; }
+    if (s.set){ for (const k of Object.keys(S)) if (!s.set[k] && S[k]) S[k].on = false;
+      for (const k of Object.keys(s.set)) S[k] = Object.assign(S[k] || {}, s.set[k]); }
+    else for (const k of s.ids || []) if (S[k]) S[k].on = true;
+    lsSet('astra_ind', S);
+    const want = s.cmp || [], now = (Chart.compares || []).slice();
+    for (const x of now) if (!want.includes(x)) try { Chart.removeCompare(x); } catch(e){}
+    for (const x of want) if (!now.includes(x)) try { Chart.addCompare(x); } catch(e){}
+    if (s.ctype) this.setCtype(s.ctype);
+    const sb = s.bare || {}, on = this.overOn();
+    Object.assign(b, { on: !!sb.on, over: (sb.over || []).filter(n => on.includes(n)), overAt: (sb.overAt || []).filter(n => on.includes(n)), show: Object.assign({}, sb.show), snap: null }); this.bareSave();
+    this.bareApply(); try { Chart.renderAll(); } catch(e){}
+    if (typeof toast === 'function') toast(this.where()[0].toUpperCase() + this.where().slice(1) + ' is back to how it was.', 'ok');
+    this.bareMenuFill(); this.bareTell(); },
+  /* the other charts on this desk: the main chart is 1, the extra screens 2, 3, … as their headers say */
+  bareCharts(){ const me = this.myId(), out = [{ id: 'main', n: 1 }];
+    let ids = []; try { const W = window.parent && window.parent !== window ? window.parent : window; ids = W.eval('typeof Screens !== "undefined" && Screens.list ? Screens.list.map(s => s.id) : []') || []; } catch(e){}
+    ids.forEach((id, i) => out.push({ id, n: i + 2 }));
+    const get = (k, id) => { const own = localStorage.getItem(k + this.sfx(id)); return own == null && id !== 'main' ? localStorage.getItem(k) : own; };
+    /* read from the chart itself when it is open on this desk: a chart that was never changed keeps its indicators in memory only */
+    const top = window.parent && window.parent !== window ? window.parent : window;
+    const live = id => { try { if (id === 'main') return top !== window ? top : (window.opener && !window.opener.closed ? window.opener : null);   /* a chart window on another monitor asks the window that opened it */ const f = [...top.document.querySelectorAll('iframe')].find(x => new RegExp('[?&]tile=' + id + '(&|$)').test(x.src || '')); return f && f.contentWindow; } catch(e){ return null; } };
+    const ask = (w, code) => { try { return w ? w.eval(code) : null; } catch(e){ return null; } };
+    return out.filter(c => c.id !== me).map(c => { const w = live(c.id); let set = null, bb = null, sym = '', ct = null;
+      try { set = JSON.parse(ask(w, 'typeof Chart !== "undefined" && Chart.settings ? JSON.stringify(Chart.settings) : null') || 'null'); } catch(e){}
+      if (!set) try { set = JSON.parse(get('astra_ind', c.id) || '{}'); } catch(e){}
+      set = set && typeof set === 'object' ? set : {};
+      try { bb = JSON.parse(ask(w, 'typeof ChartPlus !== "undefined" && ChartPlus.bare ? JSON.stringify(ChartPlus.bare()) : null') || localStorage.getItem('astra_bare' + this.sfx(c.id)) || 'null'); } catch(e){}
+      sym = ask(w, 'typeof STORE !== "undefined" ? STORE.symbol : ""') || get('astra_symbol', c.id) || '';
+      try { ct = w ? this.ctype(w.document) : null; } catch(e){}
+      return Object.assign(c, { sym, ctype: ct || get('astra_ctype', c.id) || 'candles', set, bare: bb && typeof bb === 'object' ? bb : null,
+        inds: Object.keys(set).filter(k => set[k] && set[k].on) }); }); },
+  bareCopy(id){ if (typeof Chart === 'undefined') return; const c = this.bareCharts().find(x => String(x.id) === String(id)); if (!c) return;
+    const b = this.bare(), S = Chart.settings || {};
+    if (this.clean) this.setClean(false);
+    this.bareSnap();
+    for (const k of Object.keys(S)) if (S[k] && !c.set[k]) S[k].on = false;
+    for (const k of Object.keys(c.set)) S[k] = Object.assign(S[k] || {}, JSON.parse(JSON.stringify(c.set[k])));
+    lsSet('astra_ind', S);
+    this.setCtype(c.ctype);
+    const on = this.overOn(), sb = c.bare && c.bare.on ? c.bare : null;
+    Object.assign(b, sb ? { on: true, over: on.filter(n => (sb.over || []).includes(n)), overAt: on, show: Object.assign({}, sb.show) } : { on: false, over: [], overAt: [], show: {} }); this.bareSave();
+    this.bareApply(); try { Chart.renderAll(); } catch(e){}
+    if (typeof toast === 'function') toast('Chart ' + c.n + "'s indicators" + (c.inds.length ? ' (' + c.inds.length + ')' : '') + ', candle type and layers are now on ' + this.where() + '. Its market stays. ▾ → Back to how it was undoes it.', 'ok');
+    this.bareMenuFill(); this.bareTell(); },
+  /* the desk's header switch follows this chart */
+  bareTell(){ try { if (typeof ScreenTile !== 'undefined' && ScreenTile.id) setTimeout(() => ScreenTile.report(), 60); } catch(e){} },
+  bareShow(part, val, auto){ const b = this.bare(); if (!b.on) return; b.show = Object.assign({}, b.show, { [part]: !!val }); this.bareSave(); this.bareApply();
+    if (auto && typeof toast === 'function') toast('Your drawings show again on ' + this.where() + ' so you can see what you draw. ▾ beside Only chart hides them again.', 'ok'); this.bareMenuFill(); },
+  bareOver(n, val){ const b = this.bare(); if (!b.on) return; const o = (b.over || []).filter(x => x !== n); if (!val) o.push(n); b.over = o; this.bareSave(); this.bareApply(); this.bareMenuFill(); },
+  bareApply(redraw){ const H = document.documentElement, b = this.bare(), on = !!b.on;
+    H.classList.toggle('cpBare', on); for (const [p] of this.PARTS) H.classList.toggle('cpBareX-' + p, on && !b.show[p]);
+    const cards = on ? (b.over || []).map(n => this.OVER[n] && this.OVER[n][2]).filter(Boolean) : []; let st = this.$('cpBareCss');
+    if (cards.length && !st){ st = document.createElement('style'); st.id = 'cpBareCss'; document.head.appendChild(st); }
+    if (st) st.textContent = cards.length ? 'html[data-face="tm"] :is(' + cards.map(c => '#' + c).join(', ') + ') { display: none !important; }' : '';
+    const btn = this.$('tmBareBtn'); if (btn){ btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.title = on ? 'Only chart is on: ' + this.where() + ' shows its candles and what you added since. Press to clear it to zero again. ▾ beside it: Back to how it was, copy another chart, or show one part again'
+        : 'Only chart: clear ' + this.where() + ' to zero (its indicators, signals, trades, drawings and overlays go, the candles stay), then add the indicators you want for it. The other charts keep theirs. ▾ beside it: Back to how it was, or copy another chart'; }
+    const car = this.$('tmBareCar'); if (car) car.classList.toggle('on', on);
+    if (redraw !== false){ try { Draw.redraw(); } catch(e){} try { Chart.renderPatternMarkers(); } catch(e){} setTimeout(() => window.dispatchEvent(new Event('resize')), 60); }
+    this.later(); },
+  /* the card under ▾: clear, back, copy another chart, and a tick per part to show it again here */
+  bareMenu(btn){ let m = this.$('cpBareMenu');
+    if (m && !m.hidden){ m.hidden = true; return; }
+    if (!m){ m = document.createElement('div'); m.id = 'cpBareMenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Only chart'); m.hidden = true; document.body.appendChild(m);
+      m.addEventListener('change', e => { const t = e.target; if (t.dataset.part) this.bareShow(t.dataset.part, t.checked); else if (t.dataset.over) this.bareOver(t.dataset.over, t.checked); });
+      m.addEventListener('click', e => { const a = e.target.closest('[data-bare]'); if (!a) return; const k = a.dataset.bare;
+        if (k === 'on') this.bareClear(); else if (k === 'back') this.bareBack(); else if (k === 'copy') this.bareCopy(a.dataset.src); else if (k === 'x'){ m.hidden = true; const c = this.$('tmBareCar'); if (c) c.focus(); } });
+      document.addEventListener('mousedown', e => { if (!m.hidden && !e.target.closest('#cpBareMenu, #tmBareCar')) m.hidden = true; }, true);
+      window.addEventListener('keydown', e => { if (e.key === 'Escape' && !m.hidden){ m.hidden = true; e.stopPropagation(); const c = this.$('tmBareCar'); if (c) c.focus(); } }, true);
+      window.addEventListener('resize', () => { if (!m.hidden) this.bareMenuPlace(); });
+      /* a press in another chart of the desk goes to that chart's own page: this one only loses the focus */
+      window.addEventListener('blur', () => { m.hidden = true; }); }
+    this._bareAt = btn; m.hidden = false; this.bareMenuFill(); const f = m.querySelector('input, .cbGo'); if (f) f.focus(); },
+  bareMenuFill(){ const m = this.$('cpBareMenu'); if (!m || m.hidden) return; const b = this.bare(), E = s => this.esc(s), where = this.where();
+    const head = '<header><b>Only chart</b>' + (b.on ? '<em>on</em>' : '') + '<button type="button" data-bare="x" aria-label="Close">×</button></header>';
+    const charts = this.bareCharts(), tname = t => { const o = [...((this.$('chartType') || {}).options || [])].find(x => x.value === t); return o ? o.textContent : t; };
+    const copy = charts.length ? '<div class="cbCopy"><span class="cbHead">Copy another chart here</span>' + charts.map(c => '<button type="button" data-bare="copy" data-src="' + E(c.id) + '" title="' + E('Puts chart ' + c.n + "'s indicators with their settings, its candle type (" + tname(c.ctype) + ') and what it shows or hides on ' + where + '. ' + where[0].toUpperCase() + where.slice(1) + ' keeps its own market.') + '"><span class="dkNum">' + c.n + '</span><b>' + E(c.sym || (c.n === 1 ? 'Main chart' : 'Chart ' + c.n)) + '</b><small>' + (c.inds.length ? c.inds.length + ' indicator' + (c.inds.length > 1 ? 's' : '') : 'no indicators') + (c.bare && c.bare.on ? ' · only chart' : '') + '</small></button>').join('') + '</div>' : '';
+    const back = b.snap ? '<button type="button" class="cbBack" data-bare="back" title="' + E('Exactly as ' + where + ' was before you first cleared or copied it: its indicators and their settings, compared markets, candle type and layers') + '">↶ Back to how it was</button>' : '';
+    if (!b.on) m.innerHTML = head + '<p>Clears ' + where + ' to zero and keeps the candles: its indicators, signals, open trades, drawings, the price readout and the overlays from Layers go. Then add the indicators you want for it. <b>The other charts keep theirs.</b></p><button type="button" class="cbGo" data-bare="on">Clear ' + where + '</button>' + back + copy;
+    else { const row = (attr, key, name, say, checked) => '<label class="cbRow"><input type="checkbox" ' + attr + '="' + key + '"' + (checked ? ' checked' : '') + '><span><b>' + E(name) + '</b><small>' + E(say) + '</small></span></label>';
+      const parts = this.PARTS.map(([k, n, s]) => row('data-part', k, n, s, !!b.show[k])).join('');
+      const overs = (b.overAt || []).map(n => row('data-over', n, this.OVER[n] ? this.OVER[n][1] : n, 'an overlay from Layers', !(b.over || []).includes(n))).join('');
+      /* the way back and the copy first: on a short chart of the desk they stay in view without scrolling */
+      m.innerHTML = head + back + copy + '<p>Tick a part to show it again on ' + where + '. Indicators you add show here only.</p><div class="cbRows">' + parts + overs + '</div><button type="button" class="cbGo" data-bare="on">Clear ' + where + ' to zero again</button>'; }
+    this.bareMenuPlace(); },
+  bareMenuPlace(){ const m = this.$('cpBareMenu'), a = this._bareAt; if (!m || m.hidden || !a) return; const r = a.getBoundingClientRect(), mw = m.offsetWidth || 300, mh = m.offsetHeight || 320;
+    const side = r.right + 8 + mw < innerWidth - 6; m.style.left = Math.round(side ? r.right + 8 : Math.max(6, r.left - mw - 8)) + 'px'; m.style.top = Math.round(Math.max(6, Math.min(innerHeight - mh - 6, r.top - 10))) + 'px'; },
   /* ---------- presses on the chart while the pen or From entry is in hand ---------- */
   SKIP: 'button, input, select, textarea, a, #tmMarkBar, #drawBar, #legend, #indLegend, .posPanel, #tmExpand, #dwCard, #cpCard, #inkMenu, .paneCtl',
   inPlot(e){ const host = this.$('mainWrap'); if (!host || !this.mode || !this.on() || !this.room()) return null; if (e.target && e.target.closest && (e.target.closest(this.SKIP) || !host.contains(e.target))) return null;

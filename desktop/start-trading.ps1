@@ -22,6 +22,46 @@ function PortUp([int]$p) {
 }
 function Mt5Health() { try { return Invoke-RestMethod -TimeoutSec 4 -Uri 'http://127.0.0.1:8644/health' } catch { return $null } }
 function Open([string]$bat) { if ($DryRun) { Say ('   (dry run: would open ' + $bat + ')') DarkGray; return }; Start-Process -FilePath (Join-Path $Root $bat) -WorkingDirectory $Root | Out-Null }
+# MetaTrader 5 itself confirms it is open and logged in to JustMarkets (bridge\mt5_ready.py attaches, answers
+# yes / no and lets go; it never prints the account number). The MetaTrader link only works after that:
+# opened earlier it stops with "no account is logged in" and stays stopped.
+function Mt5Ready() {
+  $probe = Join-Path $Root 'bridge\mt5_ready.py'; $out = $null
+  if (Get-Command py -ErrorAction SilentlyContinue) { $out = & py -3 $probe 2>$null }
+  elseif (Get-Command python -ErrorAction SilentlyContinue) { $out = & python $probe 2>$null }
+  else { return [pscustomobject]@{ ok = $false; why = 'python' } }
+  try { return (@($out)[-1] | ConvertFrom-Json) } catch { return [pscustomobject]@{ ok = $false; why = 'answer' } }
+}
+function JmOk($r) { return [bool]($r -and $r.ok -and $r.loggedIn -and $r.connected -and $r.jm) }
+function WaitJM() {
+  if ($DryRun) { Say '   (dry run: would wait for MetaTrader 5 to log in to JustMarkets)' DarkGray; return $true }
+  $r = Mt5Ready
+  if ($r.why -eq 'package' -or $r.why -eq 'python') { return $true }   # the link's own start file installs the package, or says how to get Python
+  if (JmOk $r) { Say '   MetaTrader 5 is logged in to JustMarkets' Green; return $true }
+  Say '   waiting for MetaTrader 5 to open and log in to JustMarkets (up to 6 minutes) ...' DarkGray
+  for ($i = 0; $i -lt 90; $i++) {
+    Start-Sleep -Seconds 4; $r = Mt5Ready
+    if (JmOk $r) { Say '   MetaTrader 5 is logged in to JustMarkets' Green; return $true }
+    if ($i % 5 -eq 4) { Say ('   ... still waiting' + $(if ($r.ok -and $r.loggedIn -and -not $r.jm) { ': logged in, but not to a JustMarkets account' } elseif ($r.ok -and $r.loggedIn) { ': logged in, connecting to the server' } elseif ($r.why -eq 'other') { ': the MetaTrader 5 that is open is not the JustMarkets one' } else { '' })) DarkGray }
+  }
+  Say '   MetaTrader 5 did not confirm a JustMarkets login in 6 minutes.' Yellow
+  return $false
+}
+# close the READ-ONLY link ($reopen) and any read-only link window whose link has stopped. Never the LIVE one.
+function TidyLink([bool]$reopen) {
+  if ($DryRun) { if ($reopen) { Say '   (dry run: would close the read-only MetaTrader link)' DarkGray }; return }
+  if ($reopen) {
+    Get-CimInstance Win32_Process -Filter "Name='python.exe' or Name='py.exe'" | Where-Object { $_.CommandLine -match 'astra_mt5\.py' -and $_.CommandLine -notmatch 'enable-trading' } |
+      ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Milliseconds 700
+  }
+  Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" | Where-Object { $_.CommandLine -match 'START-MT5-Bridge\.bat' } | ForEach-Object {
+    $k = @(Get-CimInstance Win32_Process -Filter ('ParentProcessId=' + $_.ProcessId) | Where-Object { $_.Name -match '^(py|python)\.exe$' })
+    if ($k.Count -eq 0) { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  }
+  for ($i = 0; $i -lt 20 -and (PortUp 8644); $i++) { Start-Sleep -Milliseconds 250 }
+}
+function LinkUp($x) { return [bool]($x -and ($x.trading -or $x.account)) }
 function WaitFor([scriptblock]$ok, [int]$sec, [string]$what) {
   if ($DryRun) { Say ('   (dry run: would wait for ' + $what + ')') DarkGray; return $true }
   for ($i = 0; $i -lt $sec; $i++) { if (& $ok) { return $true }; if ($i % 10 -eq 0) { Say ('... waiting for ' + $what) DarkGray }; Start-Sleep -Seconds 1 }
@@ -43,11 +83,27 @@ else { Say ('1  MetaTrader 5 ............ NOT FOUND at ' + $MT5 + ' - open it yo
 # 2  the MetaTrader link (read-only for paper, the LIVE one for real money)
 $h = Mt5Health
 if ($Mode -eq 'paper') {
-  if ($h) { Say ('2  MetaTrader link .......... already running' + $(if ($h.trading) { ' (the LIVE one - paper works with it too)' } else { '' })) Green }
-  elseif (PortUp 8644) { Say '2  MetaTrader link .......... its window is open but not answering yet' Yellow }
-  else { Say '2  MetaTrader link .......... opening (read-only, cannot trade)' Yellow; Open 'START-MT5-Bridge.bat' }
+  if (LinkUp $h) { Say ('2  MetaTrader link .......... already running' + $(if ($h.trading) { ' (the LIVE one - paper works with it too)' } else { '' })) Green }
+  else {
+    # smart start: MetaTrader first, then the link - opened, or reopened when it started too early
+    Say '2  MetaTrader link .......... waits for MetaTrader 5 to log in first' Yellow
+    $jm = WaitJM
+    if (LinkUp (Mt5Health)) { Say '2  MetaTrader link .......... connected' Green }
+    elseif (-not $jm) { Say '2  MetaTrader link .......... not opened: it stops at once without a logged-in MetaTrader. Log in, then press Open beside it in ASTRA (Settings -> Start & links).' Yellow }
+    else {
+      if (PortUp 8644) {
+        if (-not (WaitFor { LinkUp (Mt5Health) } 30 'the running MetaTrader link to connect')) { Say '2  MetaTrader link .......... reopening: it was running without its MetaTrader' Yellow; TidyLink $true }
+      } else { TidyLink $false }
+      if (LinkUp (Mt5Health)) { Say '2  MetaTrader link .......... connected' Green }
+      elseif (PortUp 8644) { Say '   The old link did not close: close its window ("ASTRA - MT5 Bridge"), then run this again.' Red }
+      else { Say '2  MetaTrader link .......... opening (read-only, cannot trade)' Yellow; Open 'START-MT5-Bridge.bat' }
+    }
+  }
 } else {
   if ($h -and $h.trading) { Say '2  MetaTrader link LIVE ..... already running with trading ON' Green }
+  # the LIVE link needs MetaTrader logged in too; opened earlier it would only stop. Asked BEFORE the
+  # read-only link is closed, so a missing login never leaves you with neither link.
+  elseif (-not (WaitJM)) { Say '2  MetaTrader link LIVE ..... not opened: log in to MetaTrader 5 first, then run this again' Yellow }
   else {
     if ($h -or (PortUp 8644)) {
       Say '2  The READ-ONLY MetaTrader link is running. The LIVE link takes its place,' Yellow

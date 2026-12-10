@@ -16,13 +16,13 @@ const ToolDock = window.ToolDock = {
   keyOf(el){ return el.dataset.tdk || ''; },
   /* everything that has a place in the toolbar, in the order the page built it */
   items(){ const lt = this.$('lefttools'), bar = this.$('tmMarkBar'); if (!lt) return []; const out = []; let sep = 0;
-    for (const el of lt.children){ if (el === bar){ for (const b of bar.children){ if (b.tagName !== 'BUTTON' || !b.id || this.GONE.includes(b.id) || b.id === 'tmMagicCar') continue; b.dataset.tdk = b.id; out.push(b); } continue; }
+    for (const el of lt.children){ if (el === bar){ for (const b of bar.children){ if (b.tagName !== 'BUTTON' || !b.id || this.GONE.includes(b.id) || b.id === 'tmMagicCar' || b.id === 'tmBareCar') continue; b.dataset.tdk = b.id; out.push(b); } continue; }
       if (el.classList.contains('tsep')){ el.dataset.tdk = el.dataset.tdk || 'sep' + (el.classList.contains('tdSep') ? 'M' : sep++); out.push(el); }
       else if (el.tagName === 'BUTTON' && (el.dataset.tool || el.id === 'toolClear')){ el.dataset.tdk = el.dataset.tool || el.id; out.push(el); } }
     return out; },
   saved(){ let s = []; try { s = JSON.parse(localStorage.getItem(this.KEY) || '[]') || []; } catch(e){} return Array.isArray(s) ? s : []; },
   sorted(){ const it = this.items(), s = this.saved(), rank = (el, i) => { const k = s.indexOf(this.keyOf(el)); return k < 0 ? 10000 + i : k; }; return it.map((el, i) => ({ el, r: rank(el, i) })).sort((a, b) => a.r - b.r).map(o => o.el); },
-  apply(){ const list = this.sorted(); list.forEach((el, k) => { el.style.order = String(10 + k * 2); }); const car = this.$('tmMagicCar'), mg = this.$('tmMagicBtn'); if (car && mg) car.style.order = String((+mg.style.order || 10) + 1); return list; },
+  apply(){ const list = this.sorted(); list.forEach((el, k) => { el.style.order = String(10 + k * 2); }); /* a ▾ stays under its own button */ for (const [c, o] of [['tmMagicCar', 'tmMagicBtn'], ['tmBareCar', 'tmBareBtn']]){ const car = this.$(c), btn = this.$(o); if (car && btn) car.style.order = String((+btn.style.order || 10) + 1); } return list; },
   move(drag, target, after){ const list = this.sorted().filter(el => el !== drag); let k = list.indexOf(target); if (k < 0) return; if (after) k++; list.splice(k, 0, drag); try { localStorage.setItem(this.KEY, JSON.stringify(list.map(el => this.keyOf(el)))); } catch(e){} this.apply(); },
   /* put the chart's own bar into the toolbar (once), and make sure the pen that is going away is switched off */
   dock(){ const lt = this.$('lefttools'), bar = this.$('tmMarkBar'); if (!lt || !bar || !this.$('tmCleanBtn')) return false;

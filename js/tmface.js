@@ -20,9 +20,20 @@ const H = document.documentElement, KEY = 'astra_face';
 { const fix = () => { if (document.title.indexOf('JustMarkets Terminal') >= 0) document.title = document.title.replace('JustMarkets Terminal', 'Markets Terminal'); }, t = document.querySelector('title'); if (t) new MutationObserver(fix).observe(t, { childList: true, characterData: true, subtree: true }); fix(); }
 /* before the first paint, so nothing flashes. A torn-off panel window keeps the Classic look. */
 const isPanel = !!new URLSearchParams(location.search).get('panel');
+/* ...except the chart itself: an extra chart on the desk (?panel=chart&tile=…) or a chart in its own window is the same
+   chart as the main one, so it takes the main window's look too, every button of it, only without the dock of rooms */
+/* A chart in its OWN window (?panel=chart&chart=w2, on another monitor) is a second main window: the dock of rooms (Replay,
+   Dashboard, Deep Dive …), the side panel, every button, each of the two sides hidden or shown for that window alone. It is
+   still a pop-out to the rest of ASTRA, so the bots run in the main window only (js/bots/bots.js isRunner) and this one
+   shows what they store. Only the extra charts on the desk (…&tile=…) stay a bare chart. */
+const chartWin = new URLSearchParams(location.search).get('panel') === 'chart' && !new URLSearchParams(location.search).get('tile');
+const WIN = chartWin ? '::t' + ((new URLSearchParams(location.search).get('chart') || 'w').replace(/[^a-z0-9]/gi, '') || 'w') : '';
+const chartOnly = new URLSearchParams(location.search).get('panel') === 'chart' && !chartWin;
+/* such a chart, when it sits on the desk, hands what it cannot show (a room, a panel) to the main window (js/chartscreens.js) */
+const toDesk = (cmd, more) => { try { return chartOnly && typeof ScreenTile !== 'undefined' && ScreenTile.ask(cmd, more); } catch(e){ return false; } };
 /* the Classic look can be switched off in View → Settings: then ASTRA always opens in this look */
 const CKEY = 'astra_classic_off', classicOff = () => { try { return localStorage.getItem(CKEY) === '1'; } catch(e){ return false; } };
-try { if (!isPanel && (localStorage.getItem(KEY) === 'tm' || classicOff())) H.dataset.face = 'tm'; if (classicOff()) H.classList.add('tmNoClassic'); } catch(e){}
+try { if ((!isPanel || chartOnly || chartWin) && (localStorage.getItem(KEY) === 'tm' || classicOff())) H.dataset.face = 'tm'; if (chartWin && H.dataset.face){ H.classList.add('tmChartWin'); if (localStorage.getItem('astra_dockoff' + WIN) === '1') H.classList.add('tmDockOff'); } if (classicOff()) H.classList.add('tmNoClassic'); if (chartOnly && H.dataset.face) H.classList.add('tmChartOnly'); } catch(e){}
 { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap'; document.head.appendChild(l); }
 
 const ICON = {
@@ -162,8 +173,11 @@ const Face = window.Face = {
     bp.classList.remove('collapsed'); if (!b.classList.contains('active')) b.click(); bp.classList.remove('collapsed');
     if (tab === 'heatmap') try { Heat.show(); } catch(e){} },
   go(id, quiet){
-    if (!this.on()) return; const r = this.ROOMS.find(x => x.id === id) || this.ROOMS[0]; this.room = r.id; if (r.id !== 'studio' && typeof BotStudio !== 'undefined') BotStudio.release(); this.closePops(); this.measure();
-    try { localStorage.setItem('astra_face_room', r.kind === 'chart' || r.kind === 'bot' ? r.id : 'chart'); } catch(e){}
+    /* a chart on the desk has no rooms of its own: Settings, Replay, Inspect and the rest open in the main window */
+    if (chartOnly && id && id !== 'chart' && toDesk('room', { room: id })) return;
+    if (!this.on()) return; const r = chartOnly ? this.ROOMS[0] : this.ROOMS.find(x => x.id === id) || this.ROOMS[0]; this.room = r.id; if (r.id !== 'studio' && typeof BotStudio !== 'undefined') BotStudio.release(); this.closePops(); this.measure();
+    /* a chart screen stays the chart, and never moves the main window's room for its next start */
+    if (!isPanel) try { localStorage.setItem('astra_face_room', r.kind === 'chart' || r.kind === 'bot' ? r.id : 'chart'); } catch(e){}
     document.querySelectorAll('#tmDock [data-room]').forEach(b => b.classList.toggle('on', b.dataset.room === r.id));
     const stage = $('tmStage'), frame = $('tmFrame'), nat = $('tmNative'), inf = $('tmInfo'), bp = $('bottomPanel'), view = r.info ? this.viewOf(r.id) : '', info = view === 'info' && typeof Info !== 'undefined';
     H.dataset.tmview = r.info && !info ? (view === 'info' ? 'classic' : view) : ''; $('tmViewSwitch').hidden = true;
@@ -189,9 +203,9 @@ const Face = window.Face = {
       else if (typeof Replay !== 'undefined' && typeof Autopsy !== 'undefined'){ frame.hidden = true; inf.hidden = true; nat.hidden = false; Replay.show(nat); }
       else { frame.hidden = true; inf.hidden = true; nat.hidden = false; if (typeof Autopsy !== 'undefined'){ if (!nat.dataset.open){ nat.dataset.open = '1'; Autopsy.open(nat); } else Autopsy.collect().then(() => { if (Autopsy.want){ const w = Autopsy.want; Autopsy.want = null; Autopsy.filter = { src: 'all', bot: '', out: 'all' }; Autopsy.select(w); } else Autopsy.paint(); }); } } }
   },
-  panel(tab){ if (!this.on()) return; if (typeof BotStudio !== 'undefined') BotStudio.release(); this.room = ''; H.dataset.tmroom = 'panel'; H.dataset.tmview = ''; $('tmViewSwitch').hidden = true; $('tmStage').hidden = true; document.querySelectorAll('#tmDock [data-room]').forEach(b => b.classList.remove('on')); this.openTab(tab); },
+  panel(tab){ if (chartOnly){ toDesk('panel', { tab }); return; } if (!this.on()) return; if (typeof BotStudio !== 'undefined') BotStudio.release(); this.room = ''; H.dataset.tmroom = 'panel'; H.dataset.tmview = ''; $('tmViewSwitch').hidden = true; $('tmStage').hidden = true; document.querySelectorAll('#tmDock [data-room]').forEach(b => b.classList.remove('on')); this.openTab(tab); },
   /* a strategy bot opens in its studio; the Classic page stays one click away from there */
-  studio(id){ if (!this.on()) return; this._studioBot = id || ''; this.go('studio'); },
+  studio(id){ if (chartOnly){ toDesk('studio', { bot: id || '' }); return; } if (!this.on()) return; this._studioBot = id || ''; this.go('studio'); },
   bot(id){ this.panel('bots'); setTimeout(() => { const b = document.querySelector('#botNav [data-bot="' + id + '"]'); if (b) b.click(); }, 80); },
   badges(){ if (!this.on()) return; try { const b = document.querySelector('#tmDock [data-room="live"] em'); if (b && typeof Live !== 'undefined' && Live.book){ const n = (Live.book.open || []).length, d = typeof Live.dayPnl === 'function' ? Live.dayPnl() : 0; b.hidden = !n && !d; b.textContent = n ? String(n) : ''; b.className = d > 0 ? 'up' : d < 0 ? 'dn' : ''; b.title = n + ' live position' + (n === 1 ? '' : 's') + ' open'; } } catch(e){} },
 
@@ -356,11 +370,38 @@ const Face = window.Face = {
     $('tmPalList').innerHTML = this._shown.length ? this._shown.map((x, i) => '<button type="button" data-i="' + i + '" class="' + (i ? '' : 'on') + '"><span>' + esc(x.label) + '</span><em>' + esc(x.hint) + '</em></button>').join('') : '<div class="tmNote">Nothing matches.</div>'; },
   palKey(e){ const n = (this._shown || []).length; if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); if (!n) return; this._pi = (this._pi + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; const bs = $('tmPalList').querySelectorAll('[data-i]'); bs.forEach((b, i) => b.classList.toggle('on', i === this._pi)); bs[this._pi].scrollIntoView({ block: 'nearest' }); }
     else if (e.key === 'Enter'){ e.preventDefault(); this.palRun(this._pi); } },
+  /* ---------- a chart window's two sides ----------
+     The side panel keeps its open / small / closed state for this window alone (it used to share the main window's, so
+     closing it here closed it there too); a new chart window opens with it. The dock of rooms folds away with « at its
+     foot and comes back with the ROOMS tab on the left edge. */
+  winSides(){ if (!chartWin || typeof SideWindow === 'undefined' || SideWindow._win) return; SideWindow._win = true; const k = 'astra_sidewin' + WIN;
+    let own = null; try { own = JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){}
+    SideWindow.state = Object.assign({ min: false, max: false, closed: false, width: (SideWindow.state && SideWindow.state.width) || 300 }, own && typeof own === 'object' ? own : {});
+    SideWindow.save = function(){ try { localStorage.setItem(k, JSON.stringify(this.state)); } catch(e){} };
+    try { SideWindow.apply(); } catch(e){} },
+  dockOn(){ return !H.classList.contains('tmDockOff'); },
+  setDock(on){ H.classList.toggle('tmDockOff', !on); try { localStorage.setItem('astra_dockoff' + WIN, on ? '' : '1'); } catch(e){}
+    const b = $('tmDockHide'); if (b) b.setAttribute('aria-expanded', on ? 'true' : 'false');
+    setTimeout(() => { window.dispatchEvent(new Event('resize')); try { this.measure(); } catch(e){} }, 40);
+    if (!on && typeof toast === 'function') toast('The rooms are folded away in this window. ROOMS on the left edge brings them back.', 'info'); },
+  dockCtl(){ const dock = $('tmDock'); if (!chartWin || !dock || $('tmDockHide')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'tmDockHide'; b.title = 'Fold the rooms away in this window (the chart gets the room)'; b.setAttribute('aria-expanded', 'true');
+    b.innerHTML = svg('M15 6l-6 6 6 6M20 6l-6 6 6 6', 1.8) + '<span>Hide</span>'; b.addEventListener('click', () => this.setDock(false));
+    const cls = $('tmClassic'); dock.insertBefore(b, cls || null);
+    const back = document.createElement('button'); back.type = 'button'; back.id = 'tmDockBack'; back.title = 'Show the rooms again: Chart, Deep Dive, Live, Dashboard, Replay …';
+    back.innerHTML = '<b>▸</b><span>ROOMS</span>'; back.addEventListener('click', () => this.setDock(true)); document.body.appendChild(back); },
   palRun(i){ const x = (this._shown || [])[i]; if (!x) return; this.palette(false); try { x.run(); } catch(e){ console.warn('palette', e); } },
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-  if (isPanel) return;
+  /* a chart screen: the chart's own look and buttons, nothing that moves between rooms or switches the look */
+  if (chartOnly && Face.on()){ Face.build(); setTimeout(() => { Face.arrange(); Face.measure(); Face.go('chart', true); }, 900);
+    /* "Inspect or replay this chart" and a trade's Replay go to the main window's Inspect and Replay rooms, on this chart's market, as on the first chart */
+    document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#chartReviewBtn, #tradeReviewBtn'); if (!b) return;
+      if (toDesk('room', b.id === 'chartReviewBtn' ? { room: 'inspect', sym: STORE.symbol, tf: STORE.tf } : { room: 'autopsy' })){ e.preventDefault(); e.stopImmediatePropagation(); Face.closePops(); } }, true);
+    return; }
+  if (isPanel && !chartWin) return;
+  if (chartWin) Face.winSides();
   /* F12 switches the look (Classic's own shortcuts already use F1 to F10). Handled here as well as in the desktop menu,
      and stopped here, so the two can never both fire and cancel each other out. */
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#botNav [data-bot]'); if (!b || !Face.on() || Face._raw || e.altKey || typeof BotStudio === 'undefined') return; const id = b.dataset.bot, rm = id === 'botsettings' ? 'settings' : BotStudio.ROOMS[id]; if (!rm && !BotStudio.has(id)) return; e.preventDefault(); e.stopPropagation(); if (rm) Face.go(rm); else Face.studio(id); }, true);
@@ -388,6 +429,6 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch(e){ console.warn('Face: could not follow Classic navigation', e); }
   /* a way in from the Classic look: one button beside the theme switch */
   const theme = $('themeBtn'); if (theme && !$('tmFaceBtn')){ const b = document.createElement('button'); b.className = 'tbtn'; b.id = 'tmFaceBtn'; b.type = 'button'; b.title = 'Switch to the Timurila look (F12 in the desktop app): a dock, one Layers panel, and every function still here. Click “Classic” in the dock, or press F12 again, to come back.'; b.innerHTML = '<i></i>New look'; const brand = $('brand'); if (brand) brand.after(b); else theme.before(b); b.onclick = () => Face.set(true); }
-  if (Face.on()){ Face.build(); /* wait for Classic to finish adding its own buttons before moving them */ setTimeout(() => { Face.arrange(); Face.measure(); Face.go(localStorage.getItem('astra_face_room') || 'chart', true); Face.badges(); }, 900); }
+  if (Face.on()){ Face.build(); /* wait for Classic to finish adding its own buttons before moving them */ setTimeout(() => { Face.arrange(); Face.measure(); Face.go(chartWin ? 'chart' : localStorage.getItem('astra_face_room') || 'chart', true); Face.badges(); if (chartWin) Face.dockCtl(); }, 900); }
 });
 })();

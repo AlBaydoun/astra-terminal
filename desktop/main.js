@@ -91,7 +91,45 @@ function autoOpen(){
    Only web addresses (http / https) are handed to the real browser; anything else (file:, other
    programs' link schemes) is ignored, so no page can make Windows start a program. */
 function openOutside(target){ try { const u = new URL(target); if (u.protocol === 'https:' || u.protocol === 'http:') shell.openExternal(u.href); } catch(e){} }
+/* ---------- a page that stops (out of memory, a crash) comes back by itself ----------
+   Without this the window kept its dark background and nothing else: the page behind it had ended. Every chart,
+   indicator and layout is saved in the page's storage, so loading it again brings the desk back as it was. Each stop
+   is written to crash.log in the app's data folder, with what it used, so the cause can be read afterwards. */
+const crashLog = () => path.join(app.getPath('userData'), 'crash.log');
+function logLine(s){ try { fs.appendFileSync(crashLog(), new Date().toISOString() + '  ' + s + '\n'); } catch(e){} }
+function memNow(){ try { return app.getAppMetrics().map(m => m.type + ' ' + Math.round((m.memory && m.memory.workingSetSize || 0) / 1024) + ' MB').join(', '); } catch(e){ return ''; } }
+let lastMem = '';
+setInterval(() => { lastMem = memNow(); }, 30000);
+function recover(wc){
+  const fails = [];
+  wc.on('render-process-gone', (e, d) => {
+    const now = Date.now(); fails.push(now); while (fails.length && now - fails[0] > 5 * 60000) fails.shift();
+    logLine('page stopped: ' + (d && d.reason) + ' (exit ' + (d && d.exitCode) + ') · ' + wc.getURL() + ' · memory 30 s before: ' + lastMem);
+    if (d && d.reason === 'clean-exit') return;
+    /* three stops within five minutes: ask instead of looping */
+    if (fails.length >= 3){
+      const win = BrowserWindow.fromWebContents(wc);
+      dialog.showMessageBox(win || undefined, { type: 'warning', buttons: ['Load it again', 'Leave it'], defaultId: 0,
+        message: 'ASTRA stopped three times in five minutes',
+        detail: 'The likely cause is memory: many charts with heavy indicators. Closing a chart or two, or a few indicators, helps. What happened is written in crash.log in ' + app.getPath('userData') + '.' })
+        .then(r => { if (r.response === 0 && !wc.isDestroyed()) wc.reload(); }).catch(() => {});
+      return;
+    }
+    setTimeout(() => { if (!wc.isDestroyed()) wc.reload(); }, 800);
+  });
+  wc.on('unresponsive', () => logLine('page not responding · ' + wc.getURL() + ' · memory: ' + memNow()));
+  wc.on('responsive', () => logLine('page responding again · ' + wc.getURL()));
+}
+/* the graphics helper (GPU) can stop too: the page is fine but the window shows only its dark background until it
+   is painted again, so every window is asked to paint once the helper is back */
+app.on('child-process-gone', (e, d) => {
+  if (!d || d.reason === 'clean-exit') return;
+  logLine('helper stopped: ' + d.type + ' ' + d.reason + ' (exit ' + d.exitCode + ') · memory 30 s before: ' + lastMem);
+  if (d.type === 'GPU') setTimeout(() => { for (const w of BrowserWindow.getAllWindows()) try { if (!w.isDestroyed()) w.webContents.invalidate(); } catch(x){} }, 1500);
+});
+
 function guard(wc, child){
+  recover(wc);
   wc.on('will-navigate', (e, target) => { if (!target.startsWith(URL_BASE)){ e.preventDefault(); openOutside(target); } });
   if (child) wc.setWindowOpenHandler(({ url: target }) => { if (!target.startsWith(URL_BASE)){ openOutside(target); return { action: 'deny' }; } return { action: 'allow' }; });
 }
