@@ -275,7 +275,7 @@ const Face = window.Face = {
   },
 
   /* ---------- the Indicators gallery: every indicator as a small live example ---------- */
-  FAM: [['all', 'All'], ['on', 'On the chart'], ['trend', 'Trend'], ['osc', 'Oscillators'], ['vol', 'Volume'], ['bw', 'Bill Williams'], ['pro', 'Advanced'], ['other', 'More']],
+  FAM: [['all', 'All'], ['fav', '★ Favourites'], ['on', 'On the chart'], ['trend', 'Trend'], ['osc', 'Oscillators'], ['vol', 'Volume'], ['bw', 'Bill Williams'], ['pro', 'Advanced'], ['other', 'More']],
   famOf(d){ const id = d.id; if (/^pro_|^jm/.test(id)) return 'pro'; if (['alli', 'frac', 'ao', 'ac', 'gator', 'bwmfi'].includes(id)) return 'bw'; if (['vol', 'mfi', 'obv', 'ad', 'force'].includes(id)) return 'vol';
     if (['ema1', 'ema2', 'ema3', 'bb', 'env', 'kelt', 'donch', 'vwap', 'st', 'st_regime', 'psar', 'ichi', 'piv', 'ama', 'dema', 'tema', 'frama', 'vidya', 'srl'].includes(id)) return 'trend';
     if (['rsi', 'stoch', 'macd', 'cci', 'wpr', 'mom', 'dem', 'atr', 'sdev', 'adx', 'adxc'].includes(id)) return 'osc'; return d.kind === 'osc' ? 'osc' : 'other'; },
@@ -283,10 +283,15 @@ const Face = window.Face = {
     let p = $('tmInd');
     if (!p){ p = document.createElement('div'); p.id = 'tmInd'; p.hidden = true;
       p.innerHTML = '<div class="tmIndBox" role="dialog" aria-label="Indicators"><div class="tmIndHead"><b>Indicators</b><input id="tmIndQ" type="text" placeholder="Search: RSI, bands, volume…" autocomplete="off" spellcheck="false"><span class="tmIndFams" id="tmIndFams"></span><i></i><button type="button" data-ix="full" title="Classic’s full list: inputs, colours, windows">All settings…</button><button type="button" data-ix="close" title="Close">✕</button></div>' +
-        '<div class="tmIndBody"><div class="tmIndGrid" id="tmIndGrid"></div><aside class="tmIndPrev"><canvas id="tmIndBig"></canvas><h3 id="tmIndName">Hover an indicator</h3><p id="tmIndNote">Each tile is the indicator drawn on the chart you have open. Hover one to see it larger; click to put it on the chart or take it off.</p><div class="tmIndAct"><button type="button" class="pri" data-ix="toggle" hidden></button><button type="button" data-ix="props" hidden>Inputs and colours…</button></div></aside></div></div>';
+        '<div class="tmIndBody"><div class="tmIndGrid" id="tmIndGrid"></div><aside class="tmIndPrev"><canvas id="tmIndBig"></canvas><h3 id="tmIndName">Hover an indicator</h3><p id="tmIndNote">Each tile is the indicator drawn on the chart you have open. Hover one to see it larger; click to put it on the chart or take it off.</p><div id="tmIndBrief"></div><div class="tmIndAct"><button type="button" class="pri" data-ix="toggle" hidden></button><button type="button" data-ix="guide" hidden>How to read · My notes</button><button type="button" data-ix="props" hidden>Inputs and colours…</button></div></aside></div></div>';
       document.body.appendChild(p);
       p.addEventListener('mousedown', e => { if (e.target === p) this.indOpen(false); });
-      p.addEventListener('click', e => { const t = e.target.closest('[data-ind]'), x = e.target.closest('[data-ix]'), f = e.target.closest('[data-fam]');
+      p.addEventListener('click', e => { const t = e.target.closest('[data-ind]'), x = e.target.closest('[data-ix]'), f = e.target.closest('[data-fam]'), st = e.target.closest('[data-star]'), so = e.target.closest('[data-isort]');
+        /* the star and the sort buttons: favourites and the order you use them, shared with the Classic list (js/indside.js) */
+        if (st && window.IndFav){ IndFav.toggleFav(st.dataset.star); return; }
+        if (so && window.IndFav){ IndFav.setSort(so.dataset.isort); return; }
+        const th = e.target.closest('[data-thumb]'); if (th && window.IndFav){ IndFav.toggleDis(th.dataset.thumb); return; }
+        if (e.target.closest('[data-ix="guide"]') && this._indSel && window.IndGuide){ IndGuide.open(this._indSel); return; }
         if (t) this.indToggle(t.dataset.ind); else if (f){ this._indFam = f.dataset.fam; this.indFill(); }
         else if (x){ const k = x.dataset.ix; if (k === 'close') this.indOpen(false); else if (k === 'toggle' && this._indSel) this.indToggle(this._indSel);
           else if (k === 'full' || k === 'props'){ const def = k === 'props' && this._indSel ? INDS.find(d => d.id === this._indSel) : null; this.indOpen(false); this._indPass = true; $('indBtn').click(); this._indPass = false;
@@ -298,11 +303,22 @@ const Face = window.Face = {
   },
   indFill(){
     const q = $('tmIndQ').value.trim().toLowerCase(), fam = this._indFam, S = Chart.settings || {}, isOn = d => !!(S[d.id] && S[d.id].on);
-    $('tmIndFams').innerHTML = this.FAM.map(f => '<button type="button" data-fam="' + f[0] + '" class="' + (f[0] === fam ? 'on' : '') + '">' + f[1] + (f[0] === 'on' ? ' ' + INDS.filter(isOn).length : '') + '</button>').join('');
-    const list = INDS.filter(d => (fam === 'all' || (fam === 'on' ? isOn(d) : this.famOf(d) === fam)) && (!q || (d.label + ' ' + d.id + ' ' + (d.note || '')).toLowerCase().includes(q)));
-    /* its own short name first (rsi, macd), then a match in the name, then a match only in the description */
+    const F = window.IndFav || null, G = window.IndGuide || null, favs = new Set(F ? F.favs() : []), dis = new Set(F ? F.dis() : []), sort = F ? F.sort() : 'list', isFav = d => favs.has(d.id);
+    $('tmIndFams').innerHTML = this.FAM.map(f => '<button type="button" data-fam="' + f[0] + '" class="' + (f[0] === fam ? 'on' : '') + '">' + f[1] + (f[0] === 'on' ? ' ' + INDS.filter(isOn).length : f[0] === 'fav' && favs.size ? ' ' + favs.size : '') + '</button>').join('') +
+      (F ? '<span class="tmIndSort" role="group" aria-label="Sort the indicators">' + F.SORTS.map(([k, l]) => '<button type="button" data-isort="' + k + '" aria-pressed="' + (k === sort) + '"' + (k === sort ? ' class="on"' : '') + '>' + l + '</button>').join('') + '</span>' : '');
+    let list = INDS.filter(d => (fam === 'all' || (fam === 'on' ? isOn(d) : fam === 'fav' ? isFav(d) : this.famOf(d) === fam)) && (!q || (d.label + ' ' + d.id + ' ' + (d.note || '')).toLowerCase().includes(q)));
+    /* a search: its own short name first (rsi, macd), then a match in the name, then a match only in the description; otherwise your sort */
     if (q){ const rank = d => d.id === q ? 0 : d.label.toLowerCase().includes(q) ? 1 : d.id.toLowerCase().includes(q) ? 2 : 3; list.sort((x, y) => rank(x) - rank(y)); }
-    $('tmIndGrid').innerHTML = list.length ? list.map(d => '<button type="button" class="tmIndTile' + (isOn(d) ? ' on' : '') + '" data-ind="' + d.id + '"><canvas></canvas><span>' + esc(d.label) + '</span><em>on the chart</em></button>').join('') : '<div class="tmNote">No indicator matches.</div>';
+    else if (F){ const sp = F.split(list); list = sp.fav.concat(sp.rest, sp.dis); }   /* liked first, disliked last */
+    const tile = d => { const f = isFav(d), x = dis.has(d.id), n = F ? F.uses(d.id) : 0; return '<div class="tmIndCell' + (x ? ' dis' : '') + '"><button type="button" class="tmIndTile' + (isOn(d) ? ' on' : '') + '" data-ind="' + d.id + '"><canvas></canvas><span>' + esc(d.label) + '</span><em>on the chart</em>' + ((sort === 'most' || sort === 'recent') && n ? '<small class="tmIndUse" title="Put on a chart ' + n + ' time' + (n > 1 ? 's' : '') + '">' + n + '×</small>' : '') + '</button>' +
+      (F ? '<button type="button" class="tmIndStar' + (f ? ' on' : '') + '" data-star="' + d.id + '" aria-pressed="' + f + '" aria-label="' + esc((f ? 'Take ' : 'Add ') + d.label + (f ? ' out of' : ' to') + ' your Favourites') + '" title="' + (f ? 'In your Favourites: press to take it out' : 'Add to your Favourites') + '">' + (f ? '★' : '☆') + '</button><button type="button" class="tmIndDis' + (x ? ' on' : '') + '" data-thumb="' + d.id + '" aria-pressed="' + x + '" title="' + (x ? 'Disliked: press to undo' : 'Dislike: move it to “Not for me” at the bottom') + '" aria-label="' + esc('Dislike ' + d.label) + '">👎</button>' : '') + (G ? G.btn(d.id, 'tmIndInfo') : '') + '</div>'; };
+    const sec = (b, s) => '<h5 class="tmIndSec"><b>' + b + '</b><span>' + s + '</span></h5>';
+    let html = '';
+    if (fam === 'all' && !q && F){ const sp = F.split(list);
+      html = sec('★ Favourites', sp.fav.length ? sp.fav.length : 'press ☆ on a tile to keep it here') + sp.fav.map(tile).join('') + sec('All indicators', (F.SORTS.find(x => x[0] === sort) || [0, ''])[1]) + sp.rest.map(tile).join('') +
+        (sp.dis.length ? sec('👎 Not for me', sp.dis.length + ' · press 👎 again to bring one back') + sp.dis.map(tile).join('') : ''); }
+    else html = list.length ? list.map(tile).join('') : '<div class="tmNote">' + (fam === 'fav' && !q ? 'No favourites yet: press ☆ on a tile to keep it here.' : 'No indicator matches.') + '</div>';
+    $('tmIndGrid').innerHTML = html;
     /* draw the examples a few at a time, so the list appears at once */
     const cvs = [...$('tmIndGrid').querySelectorAll('.tmIndTile')]; let i = 0; const run = () => { if ($('tmInd').hidden) return; for (let k = 0; k < 6 && i < cvs.length; k++, i++){ const def = INDS.find(d => d.id === cvs[i].dataset.ind); try { this.indDraw(cvs[i].querySelector('canvas'), def, false); } catch(e){} } if (i < cvs.length) setTimeout(run, 0); }; run();
     if (list.length && !list.some(d => d.id === this._indSel)) this.indHover(list[0].id);
@@ -310,6 +326,7 @@ const Face = window.Face = {
   indHover(id){ const def = INDS.find(d => d.id === id); if (!def) return; this._indSel = id; const on = !!(Chart.settings[id] && Chart.settings[id].on);
     $('tmIndName').textContent = def.label; const note = def.note || (def.kind === 'osc' ? 'Drawn in its own window under the price.' : 'Drawn on the price itself.'); $('tmIndNote').textContent = note.length > 360 ? note.slice(0, 357) + '…' : note;
     const t = $('tmInd').querySelector('[data-ix="toggle"]'); t.hidden = false; t.textContent = on ? 'Take it off the chart' : 'Put it on the chart'; t.classList.toggle('off', on); $('tmInd').querySelector('[data-ix="props"]').hidden = false;
+    try { const br = $('tmIndBrief'); if (br) br.innerHTML = window.IndGuide ? IndGuide.brief(id) : ''; $('tmInd').querySelector('[data-ix="guide"]').hidden = !window.IndGuide; } catch(e){}
     $('tmIndGrid').querySelectorAll('.tmIndTile').forEach(x => x.classList.toggle('sel', x.dataset.ind === id)); try { this.indDraw($('tmIndBig'), def, true); } catch(e){} },
   indToggle(id){ const c = Chart.settings[id]; if (!c) return; c.on = !c.on; try { lsSet('astra_ind', Chart.settings); Chart.renderAll(); } catch(e){ console.warn('indicator', e); }
     const t = $('tmIndGrid').querySelector('[data-ind="' + id + '"]'); if (t) t.classList.toggle('on', c.on); this.indHover(id);

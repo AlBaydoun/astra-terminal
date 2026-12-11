@@ -28,6 +28,7 @@ const Side = {
     panel.appendChild(box);
     const tip = document.createElement('div'); tip.id = 'tsTip'; tip.hidden = true; tip.innerHTML = '<canvas></canvas><h4></h4><p></p><div class="tsTipWin"></div>'; document.body.appendChild(tip);
     box.addEventListener('click', e => { const t = e.target.closest('[data-ts]'); if (!t) return; const [k, v, w] = t.dataset.ts.split(':');
+      if (k === 'star' && window.IndFav){ IndFav.toggleFav(v); return; } if (k === 'dis' && window.IndFav){ IndFav.toggleDis(v); return; } if (k === 'sort' && window.IndFav){ IndFav.setSort(v); return; }   /* favourites and sort, shared with the window on top (js/indside.js) */
       if (k === 'fam'){ this.fam = v; this.fill(); } else if (k === 'tog') this.toggle(v); else if (k === 'mv') this.move(v, w); else if (k === 'win'){ this.fam = 'on'; this.focusWin = this.focusWin === v ? null : v; this.fill(); } });
     box.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (t) this.tip(t.dataset.tip, t); });
     box.addEventListener('mouseleave', () => { tip.hidden = true; });
@@ -35,12 +36,16 @@ const Side = {
     /* draw when the tab is open, and again when the chart changes */
     const st = this.$('sideTabs'); if (st) st.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b && b.dataset.tab === 'ind') setTimeout(() => this.fill(), 30); });
     try { BUS.on('symbol', () => setTimeout(() => this.visible() && this.fill(), 900)); } catch(e){}
-    let lastN = 0; setInterval(() => { if (!this.visible()) return; const n = (Chart.raw || []).length + '|' + STORE.tf + '|' + INDS.filter(d => this.isOn(d.id)).length; if (n !== lastN){ lastN = n; this.fill(); } }, 2500);
+    setInterval(() => { if (!this.visible()) return; if (this.sig() !== this._sig) this.fill(); }, 2500);
     if (this.visible()) this.fill();
   },
+  /* what the gallery shows depends on: the candles, the timeframe and which indicators are on */
+  sig(){ return (Chart.raw || []).length + '|' + STORE.symbol + '|' + STORE.tf + '|' + INDS.filter(d => this.isOn(d.id)).map(d => d.id + ':' + this.where(d.id).join('+')).join(','); },
   visible(){ const b = this.$('tmSideInd'); return !!b && b.offsetParent !== null; },
   toggle(id){ const c = Chart.settings[id]; if (!c) return; c.on = !c.on; try { lsSet('astra_ind', Chart.settings); Chart.renderAll(); } catch(e){ console.warn('indicator', e); } this.fill(); },
-  move(id, w){ const c = Chart.settings[id]; if (!c) return; c.target = w; delete c.targets; if (!c.on) c.on = true; try { lsSet('astra_ind', Chart.settings); Chart.renderAll(); } catch(e){ console.warn('indicator', e); } this.fill(); },
+  move(id, w){ const c = Chart.settings[id]; if (!c) return; const now = this.where(id);
+    if (c.on && now.includes(w)){ const rest = now.filter(x => x !== w); if (rest.length){ c.targets = rest; c.target = rest[0]; } else c.on = false; }   /* a second press takes it off */
+    else { c.target = w; delete c.targets; if (!c.on) c.on = true; } try { lsSet('astra_ind', Chart.settings); Chart.renderAll(); } catch(e){ console.warn('indicator', e); } this.fill(); },
   /* the chart and its windows, drawn to scale, with what sits in each */
   map(){ const on = INDS.filter(d => this.isOn(d.id)), by = { main: [], p1: [], p2: [], p3: [] }; for (const d of on) for (const w of this.where(d.id)) (by[w] || by.main).push(d);
     const used = this.WIN.filter(w => w[0] === 'main' || by[w[0]].length);
@@ -49,23 +54,42 @@ const Side = {
       (used.length < 4 ? '<div class="tsWinFree">' + (4 - used.length) + ' more window' + (4 - used.length === 1 ? '' : 's') + ' free under the chart</div>' : '') + '</div>'; },
   fill(){
     if (!this.$('tsGrid') || typeof INDS === 'undefined' || typeof Face === 'undefined') return;
+    this._sig = this.sig(); const pk = (Chart.raw || []).length + '|' + STORE.symbol + '|' + STORE.tf, keep = new Map();
+    if (this._pk === pk) this.$('tsGrid').querySelectorAll('.tsCard canvas[data-drawn]').forEach(cv => keep.set(cv.closest('.tsCard').dataset.tip, cv)); this._pk = pk;
+    const sc = this.$('tab-ind'), top = sc ? sc.scrollTop : 0;
     this.$('tsMap').innerHTML = this.map();
     const fams = Face.FAM, nOn = INDS.filter(d => this.isOn(d.id)).length;
-    this.$('tsFams').innerHTML = fams.map(f => '<button type="button" data-ts="fam:' + f[0] + '" class="' + (f[0] === this.fam ? 'on' : '') + '">' + f[1] + (f[0] === 'on' ? ' ' + nOn : '') + '</button>').join('');
-    const q = this.q; let list = INDS.filter(d => (this.fam === 'all' || (this.fam === 'on' ? this.isOn(d.id) : Face.famOf(d) === this.fam)) && (!q || (d.label + ' ' + d.id + ' ' + (d.note || '')).toLowerCase().includes(q)));
+    const F = window.IndFav || null, G = window.IndGuide || null, favs = new Set(F ? F.favs() : []), dis = new Set(F ? F.dis() : []), sort = F ? F.sort() : 'list';
+    this.$('tsFams').innerHTML = fams.map(f => '<button type="button" data-ts="fam:' + f[0] + '" class="' + (f[0] === this.fam ? 'on' : '') + '">' + f[1] + (f[0] === 'on' ? ' ' + nOn : f[0] === 'fav' && favs.size ? ' ' + favs.size : '') + '</button>').join('') +
+      (F ? '<span class="tsSort" role="group" aria-label="Sort the indicators"><i>Sort</i>' + F.SORTS.map(([k, l]) => '<button type="button" data-ts="sort:' + k + '" aria-pressed="' + (k === sort) + '"' + (k === sort ? ' class="on"' : '') + '>' + l + '</button>').join('') + '</span>' : '');
+    const q = this.q; let list = INDS.filter(d => (this.fam === 'all' || (this.fam === 'on' ? this.isOn(d.id) : this.fam === 'fav' ? favs.has(d.id) : Face.famOf(d) === this.fam)) && (!q || (d.label + ' ' + d.id + ' ' + (d.note || '')).toLowerCase().includes(q)));
+    if (F && !q){ const sp = F.split(list); list = sp.fav.concat(sp.rest, sp.dis); }   /* liked first, disliked last */
     if (this.fam === 'on' && this.focusWin) list = list.filter(d => this.where(d.id).includes(this.focusWin));
     if (this.fam === 'on' && !list.length && !this.focusWin){ this.fam = 'all'; return this.fill(); }
-    this.$('tsGrid').innerHTML = list.length ? list.map(d => { const on = this.isOn(d.id), w = on ? this.where(d.id) : this.defWhere(d);
-      return '<div class="tsCard' + (on ? ' on' : '') + '" data-tip="' + d.id + '"><button type="button" class="tsPic" data-ts="tog:' + d.id + '" title="' + (on ? 'Take it off the chart' : 'Put it on the chart') + '"><canvas></canvas><span class="tsOn">' + (on ? 'ON' : '+') + '</span></button>' +
-        '<div class="tsMeta"><b>' + this.esc(d.label) + '</b><span class="tsWhere">' + this.WIN.map(x => '<button type="button" data-ts="mv:' + d.id + ':' + x[0] + '" class="' + (w.includes(x[0]) ? (on ? 'here' : 'would') : '') + '" style="--c:' + this.COL[x[0]] + '" title="' + (on ? 'Move it to ' : 'Put it on ') + (x[0] === 'main' ? 'the price chart' : x[1]) + '">' + (x[0] === 'main' ? 'P' : x[0].slice(1)) + '</button>').join('') + '</span></div></div>'; }).join('') : '<div class="tsEmpty">No indicator matches.</div>';
-    const cards = [...this.$('tsGrid').querySelectorAll('.tsCard')]; let i = 0;
-    const run = () => { if (!this.visible()) return; for (let k = 0; k < 5 && i < cards.length; k++, i++){ const def = INDS.find(d => d.id === cards[i].dataset.tip); try { Face.indDraw(cards[i].querySelector('canvas'), def, false); } catch(e){} } if (i < cards.length) setTimeout(run, 0); }; run();
+    const card = d => { const on = this.isOn(d.id), w = on ? this.where(d.id) : this.defWhere(d), f = favs.has(d.id), x = dis.has(d.id), n = F ? F.uses(d.id) : 0;
+      return '<div class="tsCard' + (on ? ' on' : '') + (x ? ' dis' : '') + '" data-tip="' + d.id + '"><button type="button" class="tsPic" data-ts="tog:' + d.id + '" title="' + (on ? 'Take it off the chart' : 'Put it on the chart') + '"><canvas></canvas><span class="tsOn">' + (on ? 'ON' : '+') + '</span></button>' +
+        '<div class="tsMeta"><b>' + this.esc(d.label) + '</b>' + ((sort === 'most' || sort === 'recent') && n ? '<small class="tsUse" title="Put on a chart ' + n + ' time' + (n > 1 ? 's' : '') + '">' + n + '×</small>' : '') +
+        '<span class="tsWhere">' + this.WIN.map(x => '<button type="button" data-ts="mv:' + d.id + ':' + x[0] + '" class="' + (w.includes(x[0]) ? (on ? 'here' : 'would') : '') + '" style="--c:' + this.COL[x[0]] + '" aria-pressed="' + (on && w.includes(x[0])) + '" title="' + (on && w.includes(x[0]) ? 'On: press to take it off ' : on ? 'Move it to ' : 'Put it on ') + (x[0] === 'main' ? 'the price chart' : x[1]) + '">' + (x[0] === 'main' ? 'P' : x[0].slice(1)) + '</button>').join('') + '</span>' +
+        '<span class="tsActs">' + (G ? G.btn(d.id, 'tsInfo') : '') + (F ? '<button type="button" class="tsThumb' + (x ? ' on' : '') + '" data-ts="dis:' + d.id + '" aria-pressed="' + x + '" title="' + (x ? 'Disliked: press to undo' : 'Dislike: move it to “Not for me” at the bottom') + '" aria-label="' + this.esc('Dislike ' + d.label) + '">👎</button>' +
+        '<button type="button" class="tsStar' + (f ? ' on' : '') + '" data-ts="star:' + d.id + '" aria-pressed="' + f + '" title="' + (f ? 'In your Favourites: press to take it out' : 'Add to your Favourites') + '" aria-label="' + this.esc((f ? 'Take ' : 'Add ') + d.label + (f ? ' out of' : ' to') + ' your Favourites') + '">' + (f ? '★' : '☆') + '</button>' : '') + '</span></div></div>'; };
+    const sec = (b, t) => '<h5 class="tsSec"><b>' + b + '</b><span>' + t + '</span></h5>';
+    if (this.fam === 'all' && !q && F){ const sp = F.split(list);
+      this.$('tsGrid').innerHTML = sec('★ Favourites', sp.fav.length ? sp.fav.length : 'press ☆ to keep one here') + sp.fav.map(card).join('') + sec('All indicators', (F.SORTS.find(x => x[0] === sort) || [0, ''])[1]) + sp.rest.map(card).join('') +
+        (sp.dis.length ? sec('👎 Not for me', sp.dis.length + ' · press 👎 again to bring one back') + sp.dis.map(card).join('') : ''); }
+    else this.$('tsGrid').innerHTML = list.length ? list.map(card).join('') : '<div class="tsEmpty">' + (this.fam === 'fav' && !q ? 'No favourites yet: press ☆ on an indicator to keep it here.' : 'No indicator matches.') + '</div>';
+    let cards = [...this.$('tsGrid').querySelectorAll('.tsCard')];
+    for (const cd of cards){ const old = keep.get(cd.dataset.tip), cv = cd.querySelector('canvas'); if (old && cv){ cv.replaceWith(old); keep.delete(cd.dataset.tip); } }
+    if (sc) sc.scrollTop = top;
+    cards = cards.filter(cd => !cd.querySelector('canvas[data-drawn]')); let i = 0; const gen = this._gen = (this._gen || 0) + 1;
+    const run = () => { if (!this.visible() || gen !== this._gen) return; for (let k = 0; k < 5 && i < cards.length; k++, i++){ const def = INDS.find(d => d.id === cards[i].dataset.tip), cv = cards[i].querySelector('canvas'); try { Face.indDraw(cv, def, false); cv.dataset.drawn = '1'; } catch(e){} } if (i < cards.length) setTimeout(run, 0); }; run();
   },
   /* the large example, to the left of the panel */
   tip(id, el){ const def = INDS.find(d => d.id === id), t = this.$('tsTip'); if (!def || !t) return; const r = el.getBoundingClientRect(), on = this.isOn(id), w = on ? this.where(id) : this.defWhere(def);
     t.hidden = false; t.style.top = Math.max(70, Math.min(window.innerHeight - 330, r.top - 40)) + 'px'; t.style.left = Math.max(90, r.left - 392) + 'px';
     t.querySelector('h4').textContent = def.label; const note = def.note || (def.kind === 'osc' ? 'Drawn in its own window under the price.' : 'Drawn on the price itself.'); t.querySelector('p').textContent = note.length > 260 ? note.slice(0, 257) + '…' : note;
     t.querySelector('.tsTipWin').innerHTML = (on ? 'On the chart, in ' : 'Would go in ') + w.map(x => '<b style="color:' + this.COL[x] + '">' + (x === 'main' ? 'the price chart' : this.WIN.find(y => y[0] === x)[1]) + '</b>').join(' and ');
+    let br = t.querySelector('.igBrief'); if (window.IndGuide){ const h = document.createElement('div'); h.innerHTML = IndGuide.brief(id); if (br) br.replaceWith(h.firstChild); else t.querySelector('.tsTipWin').before(h.firstChild); } else if (br) br.remove();   /* how to read its buy and sell */
+    t.style.top = Math.max(70, Math.min(window.innerHeight - t.offsetHeight - 12, r.top - 40)) + 'px';
     try { Face.indDraw(t.querySelector('canvas'), def, true); } catch(e){} },
 
   /* ---------- news, coming and going at the foot of the panel ---------- */

@@ -75,8 +75,8 @@ const PosLook = window.PosLook = {
   seg(k, list){ const v = this.cs()[k]; return '<span class="plkSeg" role="group">' + list.map(([x, l]) => '<button type="button" data-plks="' + k + '" data-v="' + x + '" aria-pressed="' + (v === x) + '"' + (v === x ? ' class="on"' : '') + '>' + l + '</button>').join('') + '</span>'; },
   paintCard(){ if (this.prof === 'replay') return this.paintReplay(); const S = this.cs(), all = this.hiddenAll(), hid = Object.keys(S.hide).length, n = (() => { try { return PosLines.rows().length; } catch(e){ return 0; } })();
     const E = '#8FA3C8', SL = '#FF6B7A', TP = '#3DDC97', TR = '#FFD166';
-    this.card.innerHTML = '<header class="plkHead"><b>Positions on the chart</b><span>' + (n ? n + ' open on this chart' : 'none open on this chart now') + '</span><button type="button" class="plkX" data-plkx="1" aria-label="Close" title="Close (Esc)">✕</button></header>' +
-      '<section><h4>Lines <button type="button" class="plkAll' + (all ? '' : ' on') + '" data-plkall="1" aria-pressed="' + !all + '" title="The same as the Lines button: every line and zone at once">' + (all ? 'All off' : 'All on') + '</button></h4>' +
+    this.card.innerHTML = '<header class="plkHead"><b>Positions on the chart</b><span>' + (n ? n + ' open on this chart' : 'none open on this chart now') + '</span><button type="button" class="plkX" data-plkx="1" aria-label="Close" title="Close (Esc)">✕</button></header>' + this.posRow() +
+      '<div class="plkBody' + (this.posOff() ? ' dim' : '') + '"><section><h4>Lines <button type="button" class="plkAll' + (all ? '' : ' on') + '" data-plkall="1" aria-pressed="' + !all + '" title="The same as the Lines button: every line and zone at once">' + (all ? 'All off' : 'All on') + '</button></h4>' +
         '<div class="plkChips' + (all ? ' dim' : '') + '">' + this.chip('lineE', 'Entry', E) + this.chip('lineS', 'Stop', SL) + this.chip('lineT', 'Target', TP) + this.chip('lineR', 'Trailing', TR) + '</div>' +
         '<div class="plkChips' + (all ? ' dim' : '') + '">' + this.chip('zoneS', 'Stop zone', SL, 'The red shading between the entry and the stop') + this.chip('zoneT', 'Target zone', TP, 'The green shading between the entry and the target') + '</div>' +
         '<div class="plkRow"><span>Thickness</span>' + this.seg('lw', [[0.6, 'Thin'], [1, 'Normal'], [1.6, 'Bold'], [2.4, 'Heavy']]) + '</div></section>' +
@@ -89,7 +89,12 @@ const PosLook = window.PosLook = {
         '<div class="plkRow"><span>They say</span><span class="plkChips in">' + this.chip('price', 'Price', '#E6EEFF') + this.chip('pct', '% from entry', '#A78BFA') + this.chip('cash', 'Money', '#FFD778') + '</span></div>' +
         (hid ? '<button type="button" class="plkBack" data-plkback="1">Put back ' + hid + ' box' + (hid > 1 ? 'es' : '') + ' you took off a point</button>' : '') + '</section>' +
       '<p class="plkNote">' + (S.grab ? 'Press a glowing <b>target</b> or <b>stop</b> and drag it up or down, with the lines on or off. The new level waits in the same box as a dragged line, and nothing changes until you press Apply there (Send to the broker, on a real position). ' : '') + 'Double-click a target or stop point to take its box off, or to put it back.</p>' +
-      '<button type="button" class="plkReset" data-plkreset="1">Back to how it came</button>'; },
+      '</div><button type="button" class="plkReset" data-plkreset="1">Back to how it came</button>'; },
+  /* the whole of the open positions on this chart, shown or hidden (kept per chart, in js/tmchartplus.js) */
+  posOff(){ try { return typeof ChartPlus !== 'undefined' && ChartPlus.posOff(); } catch(e){ return false; } },
+  posRow(){ const off = this.posOff();
+    return '<div class="plkPos' + (off ? ' off' : '') + '"><span><b>Open positions</b><small>' + (off ? 'Hidden on this chart. They stay open; nothing about them changed.' : 'Lines, points, boxes and the trades box on this chart') + '</small></span>' +
+      '<span class="plkSeg" role="group" aria-label="Open positions on this chart"><button type="button" data-plkpos="0" aria-pressed="' + !off + '"' + (off ? '' : ' class="on"') + '>Shown</button><button type="button" data-plkpos="1" aria-pressed="' + off + '"' + (off ? ' class="on"' : '') + '>Hidden</button></span></div>'; },
   /* the Replay's trade: an ended trade, so nothing to move; how it is drawn */
   paintReplay(){ const E = '#4FD8F7', SL = '#FF6B7A', TP = '#3DDC97', R = '#7C8BA8', X = '#FFD778';
     this.card.innerHTML = '<header class="plkHead"><b>The trade on the Replay</b><span>how its lines, labels and glowing points are drawn</span><button type="button" class="plkX" data-plkx="1" aria-label="Close" title="Close (Esc)">✕</button></header>' +
@@ -104,6 +109,7 @@ const PosLook = window.PosLook = {
       '<button type="button" class="plkReset" data-plkreset="1">Back to how it came</button>'; },
   click(e){ const t = e.target.closest('button'); if (!t) return; const S = this.cs();
     if (t.dataset.plkx) return this.closeCard();
+    if (t.dataset.plkpos){ try { ChartPlus.setPosOff(t.dataset.plkpos === '1'); } catch(e){} return this.refresh(); }
     if (t.dataset.plk){ S[t.dataset.plk] = S[t.dataset.plk] === false; return this.save(); }
     if (t.dataset.plks){ const k = t.dataset.plks, v = t.dataset.v; S[k] = k === 'lw' ? +v : v; return this.save(); }
     if (t.dataset.plkall){ try { ChartPlus.setLines(!this.hiddenAll()); } catch(e){} return this.refresh(); }

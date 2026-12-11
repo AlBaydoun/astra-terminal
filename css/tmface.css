@@ -3312,3 +3312,123 @@ html.tmChartWin[data-face="tm"].tmDockOff:not([data-chartmax="1"]) #tmDockBack {
 #tmDockBack span { writing-mode: vertical-rl; transform: rotate(180deg); }
 #tmDockBack:hover { background: rgba(79,216,247,.15); color: #E6FBFF; }
 #tmDockBack:focus-visible, #tmDockHide:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 2px; }
+
+/* the open positions hidden on this chart from the Positions card (js/tmposlook.js, js/tmchartplus.js posOff) */
+html[data-face="tm"].cpPosOff :is(#mainWrap > .bcnLayer, #posPanel, #ghLayer) { display: none !important; }
+.plkPos { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; margin: 0 0 10px; padding: 9px 10px; border-radius: 12px; background: rgba(79,216,247,.07); border: 1px solid rgba(79,216,247,.22); }
+.plkPos b { display: block; font: 700 12.5px Inter, sans-serif; color: #E6EEFF; } .plkPos small { display: block; margin-top: 1px; font-size: 11px; line-height: 1.35; color: #7C8BA8; }
+.plkPos.off { background: rgba(255,182,72,.08); border-color: rgba(255,182,72,.4); } .plkPos.off small { color: #FFD9A0; }
+.plkPos .plkSeg { flex: none; } .plkPos .plkSeg button { padding: 0 12px; }
+.plkPos .plkSeg button.on { background: #4FD8F7; color: #061018; } .plkPos.off .plkSeg button.on { background: #FFB648; color: #1A1002; }
+.plkBody.dim { opacity: .4; filter: saturate(.5); }
+
+/* ---------- indicator favourites and sort (js/indside.js IndFav) ---------- */
+/* the new look's Indicators window: a star on each tile, sections, and the sort buttons */
+.tmIndCell { position: relative; display: flex; min-width: 0; }
+.tmIndCell > .tmIndTile { flex: 1; min-width: 0; }
+.tmIndCell > .tmIndTile span { padding-right: 26px; }
+.tmIndStar { position: absolute; right: 8px; bottom: 6px; width: 26px; height: 24px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #5C6F92; font-size: 16px; line-height: 24px; cursor: pointer; transition: color .15s, background .15s, transform .15s; }
+.tmIndStar:hover { color: #FFD778; background: rgba(255, 215, 120, .1); transform: scale(1.12); }
+.tmIndStar.on { color: #FFD166; text-shadow: 0 0 10px rgba(255, 209, 102, .55); }
+.tmIndStar:focus-visible { outline: 2px solid #FFD166; outline-offset: 1px; }
+.tmIndUse { position: absolute; left: 14px; top: 12px; padding: 1px 6px; border-radius: 7px; background: rgba(8, 13, 23, .82); border: 1px solid rgba(126, 156, 224, .25); color: #C9D6EE; font: 600 10px 'JetBrains Mono', monospace; }
+.tmIndSec { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; margin: 4px 2px -2px; font: 400 11.5px Inter, sans-serif; color: #7C8BA8; }
+.tmIndSec b { font: 700 10.5px 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: #C9D6EE; }
+.tmIndSec:first-child b { color: #FFD166; }
+.tmIndSort { display: inline-flex; margin-left: 8px; border: 1px solid rgba(126, 156, 224, .18); border-radius: 16px; overflow: hidden; }
+.tmIndFams .tmIndSort button { height: 30px; border: 0; border-radius: 0; border-left: 1px solid rgba(126, 156, 224, .14); }
+.tmIndFams .tmIndSort button:first-child { border-left: 0; }
+.tmIndFams .tmIndSort button.on { background: rgba(255, 209, 102, .16); color: #FFE3A3; }
+/* the Classic list, also the IND tab of the side panel */
+#indList .indStar { flex: none; width: 24px; height: 22px; margin-left: 4px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #6E7F9E; font-size: 15px; line-height: 22px; cursor: pointer; }
+#indList .indStar:hover { color: #FFD778; background: rgba(255, 215, 120, .1); }
+#indList .indStar.on { color: #FFD166; }
+#indList .indUses { flex: none; margin-left: auto; padding: 0 5px; border-radius: 6px; border: 1px solid rgba(126, 156, 224, .25); color: #9FB0CC; font: 600 10px 'JetBrains Mono', monospace; }
+#indList .indSortBar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 8px; }
+#indList .indSortBar span { margin-right: 4px; color: #7C8BA8; font: 700 10px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; }
+#indList .indSortBar button { height: 24px; padding: 0 10px; border-radius: 12px; border: 1px solid rgba(126, 156, 224, .22); background: transparent; color: #9FB0CC; font: 500 11.5px Inter, sans-serif; cursor: pointer; }
+#indList .indSortBar button.on { background: rgba(255, 209, 102, .16); border-color: rgba(255, 209, 102, .55); color: #FFE3A3; }
+#indList .indFavHead { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 4px; padding-bottom: 4px; border-bottom: 1px solid rgba(126, 156, 224, .14); color: #7C8BA8; font: 400 11px Inter, sans-serif; }
+#indList .indFavHead b { color: #C9D6EE; font: 700 10.5px 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; }
+#indList .indFavHead[data-sec="fav"] b { color: #FFD166; }
+#indList .indFavHead[hidden] { display: none; }
+/* the side panel's Indicators gallery (js/tmside.js) */
+.tsCard { position: relative; }
+.tsMeta > b { padding-right: 22px; }
+.tsStar { position: absolute; top: 4px; right: 4px; width: 24px; height: 22px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: #5C6F92; font-size: 15px; line-height: 22px; cursor: pointer; transition: color .15s, background .15s; }
+.tsStar:hover { color: #FFD778; background: rgba(255, 215, 120, .1); }
+.tsStar.on { color: #FFD166; text-shadow: 0 0 8px rgba(255, 209, 102, .5); }
+.tsStar:focus-visible { outline: 2px solid #FFD166; outline-offset: 1px; }
+.tsUse { align-self: flex-start; padding: 0 5px; border-radius: 6px; border: 1px solid rgba(126, 156, 224, .25); color: #9FB0CC; font: 600 9.5px 'JetBrains Mono', monospace; }
+.tsSort { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; flex-basis: 100%; margin-top: 4px; }
+.tsSort i { margin-right: 4px; font-style: normal; color: #7C8BA8; font: 700 9.5px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; }
+.tsFams .tsSort button.on { background: rgba(255, 209, 102, .16); border-color: rgba(255, 209, 102, .55); color: #FFE3A3; }
+.tsSec { display: flex; align-items: baseline; gap: 8px; margin: 6px 2px 0; color: #7C8BA8; font: 400 10.5px Inter, sans-serif; grid-column: 1 / -1; }
+.tsSec b { color: #C9D6EE; font: 700 10px 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; }
+.tsSec:first-child b { color: #FFD166; }
+
+/* ---------- the indicator card: how to read it, buy / sell, my notes, like / dislike (js/indguide.js) ---------- */
+#igCard { position: fixed; z-index: 2100; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 32px)); max-height: min(86vh, 760px); display: flex; flex-direction: column; border-radius: 16px; border: 1px solid rgba(126, 156, 224, .28); background: linear-gradient(180deg, #0F1830, #0A1122); color: #C9D6EE; box-shadow: 0 30px 90px rgba(0, 0, 0, .7), 0 0 0 1px rgba(79, 216, 247, .06); font: 13px/1.5 Inter, sans-serif; animation: igIn .2s cubic-bezier(.2, .8, .2, 1); }
+#igCard[hidden] { display: none; }
+@keyframes igIn { from { opacity: 0; transform: translate(-50%, calc(-50% + 10px)); } }
+@media (prefers-reduced-motion: reduce) { #igCard { animation: none; } }
+#igCard header { display: flex; align-items: center; gap: 8px; padding: 14px 14px 12px 18px; border-bottom: 1px solid rgba(126, 156, 224, .14); }
+#igCard header > div { flex: 1; min-width: 0; }
+#igCard header small { display: block; color: #7C8BA8; font: 600 10px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; }
+#igCard header h3 { margin: 2px 0 0; color: #fff; font: 600 18px/1.25 'Space Grotesk', Inter, sans-serif; }
+#igCard .igHeadBtns { display: flex; align-items: center; gap: 4px; }
+#igCard header button { height: 30px; min-width: 30px; padding: 0 8px; border-radius: 9px; border: 1px solid rgba(126, 156, 224, .22); background: transparent; color: #9FB0CE; font: 500 12px Inter, sans-serif; cursor: pointer; }
+#igCard header button:hover { color: #fff; border-color: rgba(79, 216, 247, .55); }
+#igCard header button:focus-visible, #igCard textarea:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 1px; }
+#igCard .igTog.on { border-color: #4FD8F7; color: #4FD8F7; }
+#igCard .igFav { font-size: 15px; } #igCard .igFav.on { color: #FFD166; border-color: rgba(255, 209, 102, .55); background: rgba(255, 209, 102, .1); }
+#igCard .igDis { filter: grayscale(1); opacity: .6; } #igCard .igDis.on { filter: none; opacity: 1; border-color: rgba(255, 107, 107, .6); background: rgba(255, 107, 107, .12); }
+#igCard .igBody { overflow: auto; padding: 6px 18px 16px; }
+#igCard section { margin-top: 12px; }
+#igCard h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; color: #7C8BA8; font: 700 10px 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; }
+#igCard p { margin: 0; }
+#igCard .igSides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#igCard .igSides section { margin-top: 12px; padding: 10px 12px; border-radius: 11px; }
+#igCard .igBuy { background: rgba(61, 220, 151, .07); border: 1px solid rgba(61, 220, 151, .28); } #igCard .igBuy h4 { color: #3DDC97; }
+#igCard .igSell { background: rgba(255, 107, 107, .07); border: 1px solid rgba(255, 107, 107, .28); } #igCard .igSell h4 { color: #FF6B6B; }
+#igCard .igWarn h4 { color: #FFB648; }
+#igCard .igMine h4 { color: #4FD8F7; } #igCard .igMine label { cursor: text; }
+#igSaved { margin-left: auto; color: #3DDC97; opacity: 0; transition: opacity .2s; text-transform: none; letter-spacing: 0; } #igSaved.on { opacity: 1; }
+#igCard textarea { width: 100%; box-sizing: border-box; min-height: 96px; resize: vertical; padding: 10px 12px; border-radius: 11px; border: 1px solid rgba(79, 216, 247, .3); background: #070C18; color: #E6EEFF; font: 13px/1.5 Inter, sans-serif; }
+#igCard .igFine { margin-top: 12px; color: #5C6F92; font-size: 11px; }
+@media (max-width: 560px) { #igCard .igSides { grid-template-columns: 1fr; } }
+/* the short buy / sell lines beside the large example (Indicators window, side panel hover) */
+.igBrief { display: grid; gap: 5px; margin: 8px 0; }
+.igBrief p { margin: 0; padding: 6px 9px; border-radius: 9px; font: 11.5px/1.45 Inter, sans-serif; color: #C9D6EE; }
+.igBrief b { display: block; font: 700 9.5px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 1px; }
+.igBrief .b { background: rgba(61, 220, 151, .07); } .igBrief .b b { color: #3DDC97; }
+.igBrief .s { background: rgba(255, 107, 107, .07); } .igBrief .s b { color: #FF6B6B; }
+.igBrief .m { background: rgba(79, 216, 247, .07); } .igBrief .m b { color: #4FD8F7; }
+/* the ⓘ, wherever it sits */
+.tmIndInfo, .tsInfo, #indList .indInfo { flex: none; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid rgba(126, 156, 224, .4); background: rgba(8, 13, 23, .85); color: #9FB0CE; font: italic 700 11px/18px Georgia, serif; text-align: center; cursor: pointer; transition: color .15s, border-color .15s, background .15s; }
+.tmIndInfo:hover, .tsInfo:hover, #indList .indInfo:hover { color: #fff; border-color: #4FD8F7; }
+.tmIndInfo.has, .tsInfo.has, #indList .indInfo.has { background: #4FD8F7; border-color: #4FD8F7; color: #04121A; }
+.tmIndInfo:focus-visible, .tsInfo:focus-visible, .tmIndDis:focus-visible, .tsThumb:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 1px; }
+/* the 👎, wherever it sits: grey until pressed */
+.tmIndDis, .tsThumb, #indList .indThumb { flex: none; padding: 0; border: 0; border-radius: 7px; background: transparent; font-size: 12px; cursor: pointer; filter: grayscale(1); opacity: .45; transition: opacity .15s, filter .15s, background .15s; }
+.tmIndDis:hover, .tsThumb:hover, #indList .indThumb:hover { opacity: .9; }
+.tmIndDis.on, .tsThumb.on, #indList .indThumb.on { filter: none; opacity: 1; background: rgba(255, 107, 107, .16); }
+/* Indicators window tiles */
+.tmIndInfo { position: absolute; left: 14px; top: 12px; }
+.tmIndCell .tmIndUse { left: 40px; }
+.tmIndDis { position: absolute; right: 36px; bottom: 7px; width: 24px; height: 22px; }
+.tmIndCell > .tmIndTile span { padding-right: 56px; }
+.tmIndCell.dis > .tmIndTile { opacity: .5; } .tmIndCell.dis:hover > .tmIndTile { opacity: 1; }
+#tmIndBrief .igBrief { margin: 10px 0 4px; }
+/* side panel cards: ⓘ 👎 ☆ in a row under the window buttons */
+.tsMeta > b { padding-right: 0; }
+.tsActs { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: 3px; }
+.tsActs .tsStar { position: static; width: 22px; height: 20px; line-height: 20px; }
+.tsThumb { width: 22px; height: 20px; }
+.tsCard.dis { opacity: .5; } .tsCard.dis:hover { opacity: 1; }
+#tsTip .igBrief { margin: 6px 0; }
+/* the Classic list */
+#indList .indThumb { width: 22px; height: 20px; margin-left: 2px; }
+#indList .indInfo { margin-left: 4px; }
+#indList .indDisliked { opacity: .55; } #indList .indDisliked:hover { opacity: 1; }
+#indList .indFavHead[data-sec="dis"] b { color: #FF8A8A; }

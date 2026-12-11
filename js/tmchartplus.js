@@ -205,8 +205,15 @@ const ChartPlus = window.ChartPlus = {
       this._bare = Object.assign({ on: false, over: [], overAt: [], show: {}, snap: null }, s); } return this._bare; },
   bareSave(){ try { localStorage.setItem(this.BKEY(), JSON.stringify(this.bare())); } catch(e){} },
   bareOn(){ return !!this.bare().on; },
-  bareHides(part){ const b = this.bare(); return !!b.on && this.on() && !b.show[part]; },
-  bareMutes(k){ const b = this.bare(); if (!b.on || !this.on()) return false; if (k === 'items') return !b.show.draw; if (k === 'pos') return !b.show.trades; return (b.over || []).includes(k); },
+  /* the open positions on this chart hidden from the Positions card (js/tmposlook.js): the same as Only chart's
+     "Open trades" part, but on its own switch and kept whether Only chart is on or off. Nothing here touches an order. */
+  posKey(){ return 'astra_pos_off' + this.sfx(this.myId()); },
+  posOff(){ if (this._posOff == null){ try { this._posOff = localStorage.getItem(this.posKey()) === '1'; } catch(e){ this._posOff = false; } } return this._posOff; },
+  setPosOff(off){ this._posOff = !!off; try { localStorage.setItem(this.posKey(), off ? '1' : ''); } catch(e){}
+    this.bareApply(); try { Chart.renderAll(); } catch(e){}
+    if (typeof toast === 'function') toast(off ? 'The open positions are hidden on ' + this.where() + ': their lines, points, boxes and the trades box. They stay open, and nothing about them changed.' : 'The open positions show again on ' + this.where() + '.', 'ok'); },
+  bareHides(part){ if (part === 'trades' && this.posOff() && this.on()) return true; const b = this.bare(); return !!b.on && this.on() && !b.show[part]; },
+  bareMutes(k){ if (k === 'pos' && this.posOff() && this.on()) return true; const b = this.bare(); if (!b.on || !this.on()) return false; if (k === 'items') return !b.show.draw; if (k === 'pos') return !b.show.trades; return (b.over || []).includes(k); },
   overObj(n){ const g = this.OVER[n]; if (!g) return null; try { return Function('try { return ' + g[0] + ' || null; } catch(e){ return null; }')(); } catch(e){ return null; } },
   overOn(){ return Object.keys(this.OVER).filter(n => { const o = this.overObj(n); try { return !!(o && o.cfg && o.cfg().on); } catch(e){ return false; } }); },
   indName(id){ if (id === 'patterns') return 'Candle patterns'; if (id === 'vp') return 'Volume profile'; const d = typeof INDS !== 'undefined' ? INDS.find(x => x.id === id) : null; return d ? d.label : id; },
@@ -214,7 +221,7 @@ const ChartPlus = window.ChartPlus = {
   bareInit(){
     /* the drawing layer leaves out what is hidden here; a hidden drawing cannot be pressed; picking a drawing tool shows them again */
     if (typeof Draw !== 'undefined' && !Draw._bareWrap){ Draw._bareWrap = true;
-      const po = Draw.paintOrder.bind(Draw); Draw.paintOrder = () => { const o = po(); return this.bare().on && this.on() ? o.filter(k => !this.bareMutes(k)) : o; };
+      const po = Draw.paintOrder.bind(Draw); Draw.paintOrder = () => { const o = po(); return (this.bare().on || this.posOff()) && this.on() ? o.filter(k => !this.bareMutes(k)) : o; };
       const ht = Draw.hitTest.bind(Draw); Draw.hitTest = (x, y) => this.bareHides('draw') ? -1 : ht(x, y);
       const st = Draw.setTool.bind(Draw); Draw.setTool = t => { if (t && this.bareHides('draw')) this.bareShow('draw', true, true); return st(t); }; }
     const JM = this.overObj('jmmarks'); if (JM && JM.markers && !JM._bareWrap){ JM._bareWrap = true; const mk = JM.markers.bind(JM); JM.markers = v => this.bareMutes('jmmarks') ? [] : mk(v); }
@@ -250,7 +257,7 @@ const ChartPlus = window.ChartPlus = {
     if (s.set){ for (const k of Object.keys(S)) if (!s.set[k] && S[k]) S[k].on = false;
       for (const k of Object.keys(s.set)) S[k] = Object.assign(S[k] || {}, s.set[k]); }
     else for (const k of s.ids || []) if (S[k]) S[k].on = true;
-    lsSet('astra_ind', S);
+    if (window.IndFav) IndFav.hush(() => lsSet('astra_ind', S)); else lsSet('astra_ind', S);   /* putting back is not using */
     const want = s.cmp || [], now = (Chart.compares || []).slice();
     for (const x of now) if (!want.includes(x)) try { Chart.removeCompare(x); } catch(e){}
     for (const x of want) if (!now.includes(x)) try { Chart.addCompare(x); } catch(e){}
@@ -284,7 +291,7 @@ const ChartPlus = window.ChartPlus = {
     this.bareSnap();
     for (const k of Object.keys(S)) if (S[k] && !c.set[k]) S[k].on = false;
     for (const k of Object.keys(c.set)) S[k] = Object.assign(S[k] || {}, JSON.parse(JSON.stringify(c.set[k])));
-    lsSet('astra_ind', S);
+    if (window.IndFav) IndFav.hush(() => lsSet('astra_ind', S)); else lsSet('astra_ind', S);   /* a copy is not using */
     this.setCtype(c.ctype);
     const on = this.overOn(), sb = c.bare && c.bare.on ? c.bare : null;
     Object.assign(b, sb ? { on: true, over: on.filter(n => (sb.over || []).includes(n)), overAt: on, show: Object.assign({}, sb.show) } : { on: false, over: [], overAt: [], show: {} }); this.bareSave();
@@ -297,7 +304,7 @@ const ChartPlus = window.ChartPlus = {
     if (auto && typeof toast === 'function') toast('Your drawings show again on ' + this.where() + ' so you can see what you draw. ▾ beside Only chart hides them again.', 'ok'); this.bareMenuFill(); },
   bareOver(n, val){ const b = this.bare(); if (!b.on) return; const o = (b.over || []).filter(x => x !== n); if (!val) o.push(n); b.over = o; this.bareSave(); this.bareApply(); this.bareMenuFill(); },
   bareApply(redraw){ const H = document.documentElement, b = this.bare(), on = !!b.on;
-    H.classList.toggle('cpBare', on); for (const [p] of this.PARTS) H.classList.toggle('cpBareX-' + p, on && !b.show[p]);
+    H.classList.toggle('cpBare', on); for (const [p] of this.PARTS) H.classList.toggle('cpBareX-' + p, on && !b.show[p]); H.classList.toggle('cpPosOff', this.posOff());
     const cards = on ? (b.over || []).map(n => this.OVER[n] && this.OVER[n][2]).filter(Boolean) : []; let st = this.$('cpBareCss');
     if (cards.length && !st){ st = document.createElement('style'); st.id = 'cpBareCss'; document.head.appendChild(st); }
     if (st) st.textContent = cards.length ? 'html[data-face="tm"] :is(' + cards.map(c => '#' + c).join(', ') + ') { display: none !important; }' : '';
