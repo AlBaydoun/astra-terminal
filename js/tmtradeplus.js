@@ -124,7 +124,10 @@ const TradePlus = window.TradePlus = {
   fBot: '', fSig: '', NOSIG: 'Not recorded',
   /* what the bot recorded as its reason, read the way the Autopsy room reads it */
   sigOf(o, bot, botName){ let s = ''; try { if (o && typeof Explorer !== 'undefined' && Explorer.triggerOf) s = Explorer.triggerOf(o); } catch(e){} s = String(s || (o && (o.trigger || o.model)) || '').trim(); return !s || s === bot || s === botName || s === this.NOSIG ? this.NOSIG : s; },
-  match(t){ return (!this.fBot || t.bot === this.fBot) && (!this.fSig || t.sig === this.fSig); },
+  match(t){ const qb = (this.qBot || '').trim().toLowerCase(), qs = (this.qSig || '').trim().toLowerCase();
+    return (!this.fBot || t.bot === this.fBot) && (!this.fSig || t.sig === this.fSig) && (!qb || (String(t.botName || '') + ' ' + t.bot).toLowerCase().includes(qb)) && (!qs || String(t.sig || '').toLowerCase().includes(qs)); },
+  /* a search typed in either bar counts as a filter, like a chosen chip */
+  fOn(){ return !!(this.fBot || this.fSig || (this.qBot || '').trim() || (this.qSig || '').trim()); },
   /* the open trades of the side that is showing, each with its bot and signal */
   openMeta(){ const M = new Map(), kind = this.kind();
     if (kind === 'paper'){ try { for (const r of OpenTrades.all()) M.set(r.bot + ':' + r.p.id, { bot: r.bot, botName: this.botName(r.bot, r.botName), sig: this.sigOf(r.p, r.bot, r.botName) }); } catch(e){} }
@@ -134,12 +137,16 @@ const TradePlus = window.TradePlus = {
   filterInit(){ const head = document.querySelector('#tab-tstrade .trCardsHead'); if (!head || this.$('tpFilter')) return; const f = document.createElement('div'); f.id = 'tpFilter'; f.className = 'tpFilter';
     /* WHICH TRADES: one pill saying what is chosen; pressed, a card of chips: every bot with its trades, then the chosen bot's signals */
     f.innerHTML = '<div class="tpFRow"><button type="button" class="tpFPill" id="tpFPill" aria-expanded="false" title="Choose the bot and the signal whose trades you see"><i class="tpFIco" aria-hidden="true"><b></b><b></b><b></b></i><span><small>WHICH TRADES</small><b id="tpFNow">All bots · all signals</b></span><em aria-hidden="true">▾</em></button><button type="button" id="tpFClear" title="Show every trade again" hidden>✕ Clear</button></div>' +
+      /* two small search bars: one for the bots, one for the signals. They narrow the trades and the chips alike */
+      '<div class="tpFFind"><label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="tpFQb" type="search" placeholder="Search bots…" autocomplete="off" spellcheck="false" aria-label="Search the bots"></label><label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="tpFQs" type="search" placeholder="Search signals…" autocomplete="off" spellcheck="false" aria-label="Search the signals"></label></div>' +
       '<div class="tpFCard" id="tpFCard" hidden><div class="tpFSec"><h4>Bots <small id="tpFBN"></small></h4><div class="tpFChips" id="tpFBots"></div></div><div class="tpFSec"><h4>Signals <small id="tpFSN"></small></h4><div class="tpFChips" id="tpFSigs"></div></div>' +
       '<footer><button type="button" data-tpf="clear">Show every trade</button><button type="button" class="on" data-tpf="done">Done</button></footer></div><p id="tpFNone" hidden>No open trade matches this filter.</p>';
     head.after(f);
+    for (const [id, k] of [['tpFQb', 'qBot'], ['tpFQs', 'qSig']]){ const i = this.$(id); i.addEventListener('input', () => { this[k] = i.value; if (i.value) this._fOpen = true; this.filterChanged(); i.focus(); });
+      i.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape' && i.value){ i.value = ''; i.dispatchEvent(new Event('input')); } }); }
     f.addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return;
       if (t.id === 'tpFPill'){ this._fOpen = !this._fOpen; this.filterPaint(true); return; }
-      if (t.id === 'tpFClear' || t.dataset.tpf === 'clear'){ this.fBot = this.fSig = ''; this.filterChanged(); return; }
+      if (t.id === 'tpFClear' || t.dataset.tpf === 'clear'){ this.fBot = this.fSig = this.qBot = this.qSig = ''; for (const id of ['tpFQb', 'tpFQs']){ const i = this.$(id); if (i) i.value = ''; } this.filterChanged(); return; }
       if (t.dataset.tpf === 'done'){ this._fOpen = false; this.filterPaint(true); const p = this.$('tpFPill'); if (p) p.focus({ preventScroll: true }); return; }
       if (t.dataset.tpfb != null){ const v = t.dataset.tpfb; this.fBot = this.fBot === v ? '' : v; this.fSig = ''; this.filterChanged(); return; }
       if (t.dataset.tpfs != null){ const v = t.dataset.tpfs; this.fSig = this.fSig === v ? '' : v; this.filterChanged(); } });
@@ -151,19 +158,20 @@ const TradePlus = window.TradePlus = {
     const open = [...this.openMeta().values()]; if (!this.ended || !this._endAll || this._endKind !== this.kind()){ try { this.endedRows(); } catch(e){} } this._endKind = this.kind(); const ended = this._endAll || [];
     const bots = new Map(), add = (t, k) => { const b = bots.get(t.bot) || { id: t.bot, name: t.botName || t.bot, open: 0, ended: 0, sigs: new Map() }; b[k]++; const s = b.sigs.get(t.sig) || { open: 0, ended: 0 }; s[k]++; b.sigs.set(t.sig, s); bots.set(t.bot, b); };
     for (const t of open) add(t, 'open'); for (const t of ended) add(t, 'ended');
-    const cnt = x => (x.open ? x.open + ' open' : '') + (x.open && x.ended ? ' · ' : '') + (x.ended ? x.ended + ' ended' : ''), E = s => this.esc(s), L = [...bots.values()].sort((x, y) => String(x.name).localeCompare(String(y.name)));
+    const qb = (this.qBot || '').trim().toLowerCase(), qs = (this.qSig || '').trim().toLowerCase();
+    const cnt = x => (x.open ? x.open + ' open' : '') + (x.open && x.ended ? ' · ' : '') + (x.ended ? x.ended + ' ended' : ''), E = s => this.esc(s), L = [...bots.values()].filter(b => !qb || (String(b.name) + ' ' + b.id).toLowerCase().includes(qb)).sort((x, y) => String(x.name).localeCompare(String(y.name)));
     const chip = (attr, v, label, x, on) => '<button type="button" class="tpFC' + (on ? ' on' : '') + '" data-' + attr + '="' + E(v) + '" aria-pressed="' + on + '"><span>' + E(label) + '</span>' + (x ? '<em>' + (x.open ? '<u class="op">' + x.open + '</u>' : '') + (x.ended ? '<u>' + x.ended + '</u>' : '') + '</em>' : '') + '</button>';
     const tot = L.reduce((q, b) => ({ open: q.open + b.open, ended: q.ended + b.ended }), { open: 0, ended: 0 });
     let hb = chip('tpfb', '', 'All bots', tot, !this.fBot) + L.map(b => chip('tpfb', b.id, b.name, b, this.fBot === b.id)).join(''); if (this.fBot && !bots.has(this.fBot)) hb += chip('tpfb', this.fBot, this.botName(this.fBot) + ' · no trade now', null, true);
     const sg = new Map(); for (const b of L){ if (this.fBot && b.id !== this.fBot) continue; for (const [k, v] of b.sigs){ const s = sg.get(k) || { open: 0, ended: 0 }; s.open += v.open; s.ended += v.ended; sg.set(k, s); } }
-    const SL = [...sg.entries()].sort((x, y) => (x[0] === this.NOSIG) - (y[0] === this.NOSIG) || x[0].localeCompare(y[0]));
+    const SL = [...sg.entries()].filter(([k]) => !qs || String(k).toLowerCase().includes(qs)).sort((x, y) => (x[0] === this.NOSIG) - (y[0] === this.NOSIG) || x[0].localeCompare(y[0]));
     let hs = chip('tpfs', '', this.fBot ? 'All its signals' : 'All signals', null, !this.fSig) + SL.map(([k, v]) => chip('tpfs', k, k, v, this.fSig === k)).join(''); if (this.fSig && !sg.has(this.fSig)) hs += chip('tpfs', this.fSig, this.fSig + ' · no trade now', null, true);
     if (cb._h !== hb){ cb._h = hb; cb.innerHTML = hb; } if (cs._h !== hs){ cs._h = hs; cs.innerHTML = hs; }
     const bn = this.$('tpFBN'), sn = this.$('tpFSN'); if (bn) bn.textContent = L.length + ' with trades · green: open, grey: ended'; if (sn) sn.textContent = SL.length + (this.fBot ? ' of this bot' : ' in all');
-    const on = !!(this.fBot || this.fSig), now = this.$('tpFNow'), card = this.$('tpFCard'), pill = this.$('tpFPill'); this.$('tpFilter').classList.toggle('on', on); this.$('tpFClear').hidden = !on;
-    if (now) now.textContent = (this.fBot ? this.botName(this.fBot) : 'All bots') + ' · ' + (this.fSig || 'all signals'); if (card) card.hidden = !this._fOpen; if (pill){ pill.setAttribute('aria-expanded', String(!!this._fOpen)); pill.classList.toggle('open', !!this._fOpen); } },
+    const on = this.fOn(), now = this.$('tpFNow'), card = this.$('tpFCard'), pill = this.$('tpFPill'); this.$('tpFilter').classList.toggle('on', on); this.$('tpFClear').hidden = !on;
+    if (now) now.textContent = (this.fBot ? this.botName(this.fBot) : qb ? 'bots with “' + this.qBot.trim() + '”' : 'All bots') + ' · ' + (this.fSig || (qs ? 'signals with “' + this.qSig.trim() + '”' : 'all signals')); if (card) card.hidden = !this._fOpen; if (pill){ pill.setAttribute('aria-expanded', String(!!this._fOpen)); pill.classList.toggle('open', !!this._fOpen); } },
   /* after the Trade tab has shown or hidden its cards for "This chart", the cards the filter leaves out are hidden too */
-  applyFilter(){ const none = this.$('tpFNone'), on = !!(this.fBot || this.fSig); if (!on){ if (none) none.hidden = true; return; } const M = this.openMeta(), live = this.kind() === 'live', host = this.$(live ? 'tsLiveCards' : 'tsTradeCards'); if (!host) return; let shown = 0, all = 0;
+  applyFilter(){ const none = this.$('tpFNone'), on = this.fOn(); if (!on){ if (none) none.hidden = true; return; } const M = this.openMeta(), live = this.kind() === 'live', host = this.$(live ? 'tsLiveCards' : 'tsTradeCards'); if (!host) return; let shown = 0, all = 0;
     host.querySelectorAll(live ? '[data-ldpos]' : '.otCard').forEach(c => { const m = M.get(live ? c.dataset.ldpos : c.dataset.ot); all++; if (!m || !this.match(m)){ if (!c.hidden) c.hidden = true; } else if (!c.hidden) shown++; });
     const cnt = this.$('trCount'); if (cnt) cnt.textContent = shown + ' shown by the filter · ' + cnt.textContent; if (none) none.hidden = shown > 0 || !all; },
 
