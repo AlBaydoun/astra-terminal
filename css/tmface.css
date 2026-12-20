@@ -3495,7 +3495,9 @@ html.tmSideWin #sideTabs .sideCtl > button:not(#stSize) { display: none !importa
 html.tmSideWin #app, html.tmSideWin[data-face="tm"] #app { margin-left: 0 !important; grid-template-rows: minmax(0, 1fr) !important; height: calc(100vh - 30px) !important; margin-top: 30px !important; }
 /* #main#main: stronger than the chart window's own column rules, whatever width state the panel was left in */
 html.tmSideWin #main#main { grid-template-columns: minmax(0, 1fr) !important; padding: 0 !important; }
-html.tmSideWin #sidebar#sidebar { display: flex !important; width: 100% !important; max-width: none !important; min-width: 0 !important; position: relative !important; left: auto !important; right: auto !important; transform: none !important; }
+/* the side panel's auto-hide (the pin, shared by every window) makes it see-through and deaf to the mouse until it slides out:
+   in its own window it is always out */
+html.tmSideWin #sidebar#sidebar { opacity: 1 !important; pointer-events: auto !important; visibility: visible !important; top: auto !important; bottom: auto !important; height: 100% !important;  display: flex !important; width: 100% !important; max-width: none !important; min-width: 0 !important; position: relative !important; left: auto !important; right: auto !important; transform: none !important; }
 html.tmSideWin #popBar { height: 30px; gap: 8px; padding: 0 10px; background: #0A1222; border-bottom: 1px solid rgba(126, 156, 224, .16); }
 html.tmSideWin #popBar > b, html.tmSideWin #popBar .popGrow { display: none; }   /* the window's title says Side panel; the bar keeps what it follows */
 html.tmSideWin #popBar .swFollowBox { flex: 1; }
@@ -3505,3 +3507,23 @@ html.tmSideWin #popBar #popMain { flex: none; height: 22px; padding: 0 8px; whit
 .swFollowBox select { height: 22px; max-width: 160px; padding: 0 4px; border-radius: 7px; border: 1px solid rgba(79, 216, 247, .4); background: #080D17; color: #DDEBFF; font: 12px Inter, sans-serif; }
 .swFollowBox select:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 1px; }
 .swFollowBox em { font: normal 700 11.5px 'JetBrains Mono', monospace; color: #4FD8F7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a chart tool panel lent to a side panel window: what its own window shows meanwhile */
+.swAway.active { display: flex !important; align-items: flex-start; justify-content: center; }
+.swAwayBox { display: grid; gap: 6px; justify-items: start; margin: 14px 10px; padding: 12px 14px; border-radius: 13px; border: 1px dashed rgba(79, 216, 247, .4); background: rgba(79, 216, 247, .05); }
+.swAwayBox b { color: #E6EEFF; font: 600 12.5px Inter, sans-serif; } .swAwayBox span { color: #7C8BA8; font-size: 11.5px; }
+.swAwayBox button { margin-top: 4px; height: 26px; padding: 0 12px; border-radius: 9px; border: 1px solid rgba(79, 216, 247, .45); background: rgba(79, 216, 247, .1); color: #BFEFFF; font: 600 11.5px Inter, sans-serif; cursor: pointer; }
+.swAwayBox button:hover { border-color: #4FD8F7; color: #fff; } .swAwayBox button:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 2px; }
+
+/* the chart's side panel lent to a side panel window: the chart takes the room, a small pill says where it went */
+html.swLent #main#main#main { grid-template-columns: var(--toolsW, 44px) minmax(0, 1fr) 0px !important; }
+html.swLent #main#main#main.toolsMin { grid-template-columns: 14px minmax(0, 1fr) 0px !important; }
+html.swLent #main#main#main.toolsWide { grid-template-columns: var(--toolsW, 150px) minmax(0, 1fr) 0px !important; }
+html.swLent #tsSideHandle { display: none !important; }
+.swAwayPill { position: fixed; right: 12px; bottom: 40px; z-index: 80; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-radius: 12px; border: 1px dashed rgba(79, 216, 247, .45); background: rgba(10, 18, 34, .92); color: #9FB0CE; font: 500 11.5px Inter, sans-serif; box-shadow: 0 6px 20px rgba(0, 0, 0, .4); }
+.swAwayPill button { height: 24px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(79, 216, 247, .45); background: rgba(79, 216, 247, .1); color: #BFEFFF; font: 600 11px Inter, sans-serif; cursor: pointer; }
+.swAwayPill button:hover { border-color: #4FD8F7; color: #fff; } .swAwayPill button:focus-visible { outline: 2px solid #4FD8F7; outline-offset: 2px; }
+/* in the side panel window: its own panel hides while the chart's is here */
+/* off the screen, not display:none: the icons' colour gradients are looked up by name, and its copies come first */
+html.tmSideWin #main#main #sidebar#sidebar#sidebar.swOwn { position: fixed !important; left: -10000px !important; top: 0 !important; width: 300px !important; height: 40px !important; overflow: hidden !important; visibility: hidden !important; pointer-events: none !important; }
+html.tmSideWin #sidebar[data-lent]:has(:is(#tab-tssig, #tab-tstrade, #tab-tsnews, #tab-tslayers).active) #tsNews { display: none !important; }
+.swNote { margin: 8px; }

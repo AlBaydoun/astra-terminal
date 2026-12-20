@@ -33,7 +33,8 @@ const SideLayers = {
     this.sync(); return true;
   },
   active(){ const p = this.$('tab-tslayers'), m = this.$('main'), H = document.documentElement;
-    return !!p && p.classList.contains('active') && H.dataset.face === 'tm' && !(m && (m.classList.contains('sideClosed') || m.classList.contains('sideMin'))); },
+    /* lent to a side panel window (js/tmsidewin.js), it is open there whatever this window's own side panel does */
+    return !!p && p.classList.contains('active') && H.dataset.face === 'tm' && (!!p.closest('[data-lent]') || !(m && (m.classList.contains('sideClosed') || m.classList.contains('sideMin')))); },
   /* the panel goes to the side while its tab is open and it is not floating; anywhere else it is back where Classic keeps it */
   sync(){
     const bar = this.$('chartLabelBar'), host = this.$('slHost'), H = document.documentElement; if (!bar || !host) return;

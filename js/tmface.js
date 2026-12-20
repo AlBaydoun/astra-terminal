@@ -13,6 +13,15 @@
    faces never stops a running bot.
 
    This file adds no way to place, change or close an order. */
+
+/* Every listener this page puts on its document is kept in a list. When the chart's side panel is moved into a
+   side panel window (js/tmsidewin.js), they are attached there too, so a press in that window acts on this chart. */
+(function(){ if (window.__docListeners) return; const D = document, add = D.addEventListener, rem = D.removeEventListener, L = [], cap = o => !!(o === true || (o && o.capture));
+  window.__docListeners = L; window.__docHooks = { on: null, off: null };
+  D.addEventListener = function(t, f, o){ add.call(D, t, f, o); if (!f || L.some(x => x.t === t && x.f === f && cap(x.o) === cap(o))) return; const r = { t, f, o }; L.push(r); try { if (window.__docHooks.on) window.__docHooks.on(r); } catch(e){} };
+  D.removeEventListener = function(t, f, o){ rem.call(D, t, f, o); const i = L.findIndex(x => x.t === t && x.f === f && cap(x.o) === cap(o)); if (i < 0) return; const r = L.splice(i, 1)[0]; try { if (window.__docHooks.off) window.__docHooks.off(r); } catch(e){} };
+})();
+
 (function(){
 'use strict';
 const H = document.documentElement, KEY = 'astra_face';

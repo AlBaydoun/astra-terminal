@@ -173,7 +173,8 @@ function makeWindow(url, key, opts){
     const slot = +((target.match(/[?&]chart=w([0-9]{1,2})/i) || [])[1] || 0);
     /* with no remembered place yet, each further window steps down and to the
        right instead of every one landing on the same spot */
-    const step = bounds.x == null && slot > 1 ? (slot - 1) * 36 : 0;
+    /* chart windows only (1–24): the side panel's own windows are numbered from 51 and would be stepped off the screen */
+    const step = bounds.x == null && slot > 1 && slot <= 24 ? (slot - 1) * 36 : 0;
     return {
       action: 'allow',
       overrideBrowserWindowOptions: {
